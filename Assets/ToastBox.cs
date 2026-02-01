@@ -11,7 +11,6 @@ public class ToastBox : MonoBehaviour
 {
     [SerializeField] private TextMeshProUGUI textComponent;
     [SerializeField] private Image backgroundComponent;
-    [SerializeField] private Vector2 boxSize = new Vector2(360, 60);
     [SerializeField] private bool debugLogging = false;
 
     private bool _isInitialized = false;
@@ -104,7 +103,7 @@ public class ToastBox : MonoBehaviour
     /// <summary>
     /// Set the toast type/style based on the ToastType enum.
     /// </summary>
-    public void SetType(ToastType type)
+    public void SetColor(Color color)
     {
         try
         {
@@ -113,7 +112,7 @@ public class ToastBox : MonoBehaviour
 
             if (backgroundComponent != null)
             {
-                backgroundComponent.color = GetColorForType(type);
+                backgroundComponent.color = color;
             }
             else
             {
@@ -121,44 +120,14 @@ public class ToastBox : MonoBehaviour
             }
 
             if (debugLogging)
-                Debug.Log($"[ToastBox] Set type to: {type}", gameObject);
+                Debug.Log($"[ToastBox] Set color to: {color}", gameObject);
         }
         catch (System.Exception ex)
         {
-            Debug.LogError($"[ToastBox] SetType() error: {ex.Message}", gameObject);
+            Debug.LogError($"[ToastBox] SetColor() error: {ex.Message}", gameObject);
         }
     }
 
-    /// <summary>
-    /// Get the configured size of this toast box.
-    /// </summary>
-    public Vector2 GetSize()
-    {
-        return boxSize;
-    }
-
-    /// <summary>
-    /// Set a custom size for this toast box.
-    /// </summary>
-    public void SetSize(Vector2 newSize)
-    {
-        try
-        {
-            boxSize = newSize;
-            var rectTransform = GetComponent<RectTransform>();
-            if (rectTransform != null)
-            {
-                rectTransform.sizeDelta = newSize;
-            }
-
-            if (debugLogging)
-                Debug.Log($"[ToastBox] Size set to: {newSize}", gameObject);
-        }
-        catch (System.Exception ex)
-        {
-            Debug.LogError($"[ToastBox] SetSize() error: {ex.Message}", gameObject);
-        }
-    }
 
     /// <summary>
     /// Get the text component for direct manipulation if needed.
@@ -190,14 +159,5 @@ public class ToastBox : MonoBehaviour
             ToastType.Info => new Color(0.12f, 0.46f, 0.82f),        // Blue
             _ => new Color(0.12f, 0.46f, 0.82f)                      // Default: Blue
         };
-    }
-
-    private void OnValidate()
-    {
-        // Validate size in editor
-        if (boxSize.x < 10f || boxSize.y < 10f)
-        {
-            boxSize = new Vector2(Mathf.Max(10f, boxSize.x), Mathf.Max(10f, boxSize.y));
-        }
     }
 }

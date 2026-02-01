@@ -182,6 +182,7 @@ MonoBehaviour:
     abilityIndicatorObject: {fileID: 7312846687998942499}
     abilityIndicatorRectTransform: {fileID: 3029307733744409009}
     playerNameText: {fileID: 8459120486535907141}
+    heightText: {fileID: 8459120486535907141}
     dashCooldownImage: {fileID: 1512572941709426291}
     shieldCooldownImage: {fileID: 1893768766125891684}
     shieldBarSlider: {fileID: 4256746190943213341}
@@ -189,6 +190,7 @@ MonoBehaviour:
     abilityIndicatorObject: {fileID: 4420549027709397378}
     abilityIndicatorRectTransform: {fileID: 8227726803019328784}
     playerNameText: {fileID: 3260702859388482532}
+    heightText: {fileID: 3260702859388482532}
     dashCooldownImage: {fileID: 5537527214942554834}
     shieldCooldownImage: {fileID: 4786347918479676613}
     shieldBarSlider: {fileID: 7149326564191790012}
@@ -196,6 +198,7 @@ MonoBehaviour:
     abilityIndicatorObject: {fileID: 5507684784049783094}
     abilityIndicatorRectTransform: {fileID: 223220812275041700}
     playerNameText: {fileID: 6662965919783770960}
+    heightText: {fileID: 6662965919783770960}
     dashCooldownImage: {fileID: 4462772989099254374}
     shieldCooldownImage: {fileID: 3700637111618436209}
     shieldBarSlider: {fileID: 1297117419229661960}
@@ -203,11 +206,16 @@ MonoBehaviour:
     abilityIndicatorObject: {fileID: 3748921071508934717}
     abilityIndicatorRectTransform: {fileID: 8894864205270226095}
     playerNameText: {fileID: 2602642742658337371}
+    heightText: {fileID: 2602642742658337371}
     dashCooldownImage: {fileID: 5010001254556955501}
     shieldCooldownImage: {fileID: 5418569377739713914}
     shieldBarSlider: {fileID: 7667840782639766019}
   indicatorOffset: {x: 0, y: 1.5}
   followSmoothness: 15
+  criticalHeightThreshold: 6
+  metersToFeet: 3.28084
+  minHeightAlpha: 0.3
+  maxHeightAlpha: 1
 --- !u!1001 &179770480978984424
 PrefabInstance:
   m_ObjectHideFlags: 0

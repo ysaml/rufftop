@@ -127,7 +127,7 @@ public class AbilityUI : MonoBehaviour
                 float currentHeight = beyMovement.transform.position.y;
                 
                 // Calculate alpha based on distance from critical threshold
-                float distanceToCritical = Mathf.Max(0, currentHeight - criticalHeightThreshold);
+                float distanceToCritical = Mathf.Max(0,  criticalHeightThreshold - currentHeight);
                 float maxDistance = currentHeight; // Use current height as reference for full range
                 float alphaLerp = Mathf.Clamp01(1f - (distanceToCritical / Mathf.Max(criticalHeightThreshold, 0.1f)));
                 float currentAlpha = Mathf.Lerp(minHeightAlpha, maxHeightAlpha, alphaLerp);
@@ -137,7 +137,7 @@ public class AbilityUI : MonoBehaviour
                 textColor.a = currentAlpha;
                 abilityIndicator.heightText.color = textColor;
                 
-                if (currentHeight <= criticalHeightThreshold)
+                if (currentHeight >= criticalHeightThreshold)
                 {
                     abilityIndicator.heightText.SetText("CRITICAL");
                 }

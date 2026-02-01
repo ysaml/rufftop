@@ -578,24 +578,18 @@ MonoBehaviour:
   canvas: {fileID: 413047733}
   toastBoxPrefab: {fileID: 1634865213735927466, guid: b42284638da1cc54fb67ac6d57b949a9, type: 3}
   defaultPosition: 1
-  toastSize: {x: 500, y: 15}
+  toastEstimatedHeight: 15
+  toastEstimatedWidth: 300
   spacing: 10
   showDuration: 3
   slideDuration: 0.25
   fadeDuration: 0.25
   maxToasts: 100
-  infoColor: {r: 0.12, g: 0.46, b: 0.82, a: 1}
-  successColor: {r: 0.2, g: 0.72, b: 0.33, a: 1}
-  warningColor: {r: 0.95, g: 0.74, b: 0.18, a: 1}
-  errorColor: {r: 0.86, g: 0.24, b: 0.21, a: 1}
+  infoColor: {r: 0.44001427, g: 0.6678837, b: 0.9056604, a: 1}
+  successColor: {r: 0.13550194, g: 0.8207547, b: 0.29539427, a: 1}
+  warningColor: {r: 0.6792453, g: 0.49097896, b: 0.13777146, a: 1}
+  errorColor: {r: 0.8301887, g: 0.20754717, b: 0.25672635, a: 1}
   textColor: {r: 0, g: 0, b: 0, a: 1}
-  baseFontSize: 18
-  customFont: {fileID: 11400000, guid: 00bb625038339674eaf436bc29ed3329, type: 2}
-  textMargin: {x: 12, y: 8, z: 12, w: 8}
-  textAlignment: 4098
-  enableAutoSizing: 1
-  minFontSize: 8
-  maxFontSize: 22
   debugLogging: 0
 --- !u!4 &102771806
 Transform:
@@ -11475,14 +11469,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   targets: []
-  offset: {x: 0, y: 21, z: -20}
-  smoothTime: 0.5
+  offset: {x: 0, y: 21, z: -17}
+  smoothTime: 1
   targetOffsetXMultiplier: 1
   targetOffsetYMultiplier: 2
-  rotationSmoothSpeed: 0.5
+  rotationSmoothSpeed: 0.8
   minZoom: 6
   maxZoom: 25
-  zoomDamping: 0.012
+  zoomDamping: 0.05
   minTargetDistance: 5
   maxTargetDistance: 25
   defaultShakeDuration: 0.4
@@ -13638,8 +13632,8 @@ MonoBehaviour:
   scaleEnd: {x: 1, y: 1, z: 1}
   shakeMagnitude: 1
   shakeSpeed: 20
-  moveDirection: {x: 0, y: 2, z: 0}
-  moveDistance: 100
+  moveDirection: {x: 0, y: 1, z: 0}
+  moveDistance: 5
   rotateSpeed: 360
 --- !u!4 &670618846
 Transform:

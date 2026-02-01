@@ -1016,7 +1016,7 @@ public class PlayerSelectUI : MonoBehaviour
         GetNewParts();
         ApplySelection(false);
 
-        OpenBlingShop();
+        // OpenBlingShop();
         
         UpdateScore();
         UpdateCoins();
@@ -1044,23 +1044,29 @@ public class PlayerSelectUI : MonoBehaviour
         if (selectedCrown != null && selectedCrown.IsBroken)
         {
             EnableOption(SelectionOption.OptionType.Crown);
-            return;
+        }else
+        {
+            DisableOption(SelectionOption.OptionType.Crown);
         }
         
         Link selectedLink = GetSelectedPart(SelectionOption.OptionType.Link, link);
         if (selectedLink != null && selectedLink.IsBroken)
         {
             EnableOption(SelectionOption.OptionType.Link);
-            return;
+        } else
+        {
+            DisableOption(SelectionOption.OptionType.Link);
         }
         
         Driver selectedDriver = GetSelectedPart(SelectionOption.OptionType.Driver, driver);
         if (selectedDriver != null && selectedDriver.IsBroken)
         {
             EnableOption(SelectionOption.OptionType.Driver);
-            return;
+        } else
+        {
+            DisableOption(SelectionOption.OptionType.Driver);
         }
-        EnableOption(SelectionOption.OptionType.Bling);
+        // EnableOption(SelectionOption.OptionType.Bling);
     }
 
     float GetTotalSpin()

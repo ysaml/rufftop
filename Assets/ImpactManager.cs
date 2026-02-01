@@ -132,7 +132,7 @@ public class ImpactManager : MonoBehaviour
         float remainingShield = defender.TakeDamage(finalDamage);
         if (remainingShield < 0f)
         {
-            CameraController.Instance.Shake(0.3f, 10f, 0f);
+            // CameraController.Instance.Shake(0.3f, 10f, 0f);
             SoundManager.PlaySound(SoundType.BeyShieldBreak, null, 0.7f);
         }
         return force;

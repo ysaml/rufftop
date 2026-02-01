@@ -67,6 +67,7 @@ public class PlayerSelectUI : MonoBehaviour
     [SerializeField] private GameObject beyBling;
     [SerializeField] private GameObject beySticker;
     [SerializeField] private GameObject readyIndicator;
+    [SerializeField] private TextMeshProUGUI gameTipText;
     
     [Header("Stats Display")]
     [SerializeField] private TextMeshProUGUI weightTotalText;
@@ -634,9 +635,9 @@ public class PlayerSelectUI : MonoBehaviour
             }
             // Last option selected
             isReady = true;
-            ToastManager.ShowToast(beyNameText.text + " is ready", ToastType.Info, 3f, ToastPosition.TopLeft);
             GameManager.Instance.CheckAllReady();
             readyIndicator.SetActive(true);
+            gameTipText.text =Register.GetRandomTip();
             SoundManager.PlaySound(SoundType.UIReady, null, 0.5f);
         }
         else
@@ -657,7 +658,6 @@ public class PlayerSelectUI : MonoBehaviour
         if(!isReady) return;
         if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
         SoundManager.PlaySound(SoundType.UICancel, null, 0.7f);
-        ToastManager.ShowToast(beyNameText.text + " canceled", ToastType.Info, 3f, ToastPosition.TopLeft);
         CalculateUI();
         ResetDone();
     }

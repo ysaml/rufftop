@@ -14,7 +14,7 @@ public class GameManager : MonoBehaviour
     private const float CHARACTER_SELECT_DELAY = 0.1f;
     private const float LOADING_DELAY = 0.5f;
     private const float WINNER_DELAY = 3f;
-    private const float WINNER_SLOWDOWN_SCALE = 0.5f;
+    private const float WINNER_SLOWDOWN_SCALE = 0.8f;
     private const float WINNER_SLOWDOWN_DURATION = 3f;
     private const float MIN_TIMESCALE = 0.0001f;
     #endregion

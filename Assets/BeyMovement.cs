@@ -346,7 +346,7 @@ public class BeyMovement : MonoBehaviour
         if (Mathf.Abs(moveInput.x) > inputDeadzone || Mathf.Abs(moveInput.y) > inputDeadzone)
         {
             Vector3 targetDirection = new Vector3(moveInput.x, 0f, moveInput.y).normalized;
-            currentMoveDirection = Vector3.Lerp(currentMoveDirection, targetDirection, directionLerpSpeed * Time.fixedDeltaTime);
+            currentMoveDirection = Vector3.Lerp(currentMoveDirection, targetDirection, directionLerpSpeed * Time.fixedDeltaTime * (lowShield ? 0.5f : 1f)).normalized;
         }
         
         // Calculate target velocity based on current direction

@@ -88,7 +88,7 @@ Canvas:
   m_RenderMode: 2
   m_Camera: {fileID: 0}
   m_PlaneDistance: 100
-  m_PixelPerfect: 0
+  m_PixelPerfect: 1
   m_ReceivesEvents: 1
   m_OverrideSorting: 1
   m_OverridePixelPerfect: 1
@@ -97,7 +97,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 0
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: -1
+  m_SortingOrder: 1
   m_TargetDisplay: 0
 --- !u!1 &1634865213735927466
 GameObject:
@@ -279,5 +279,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   textComponent: {fileID: 244578069732800125}
   backgroundComponent: {fileID: 4091193354363137579}
-  boxSize: {x: 360, y: 60}
   debugLogging: 0

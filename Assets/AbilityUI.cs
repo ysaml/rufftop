@@ -115,37 +115,30 @@ public class AbilityUI : MonoBehaviour
             float shieldPercent = beyMovement.GetShieldBar() / beyMovement.GetMaxShieldBar();
             abilityIndicator.shieldBarSlider.value = shieldPercent;
             
-            // Apply gradient color based on shield percentage
-            if (shieldBarGradient != null)
-            {
-                abilityIndicator.shieldBarSlider.fillRect.GetComponent<Image>().color = shieldBarGradient.Evaluate(shieldPercent);
-            }
+            abilityIndicator.shieldBarSlider.fillRect.GetComponent<Image>().color = shieldBarGradient.Evaluate(shieldPercent);
 
             // Update height display
-            if (abilityIndicator.heightText != null)
+            float currentHeight = beyMovement.transform.position.y;
+            
+            // Calculate alpha based on distance from critical threshold
+            float distanceToCritical = Mathf.Max(0,  criticalHeightThreshold - currentHeight);
+            float maxDistance = currentHeight; // Use current height as reference for full range
+            float alphaLerp = Mathf.Clamp01(1f - (distanceToCritical / Mathf.Max(criticalHeightThreshold, 0.1f)));
+            float currentAlpha = Mathf.Lerp(minHeightAlpha, maxHeightAlpha, alphaLerp);
+            
+            // Set text with alpha
+            Color textColor = shieldBarGradient.Evaluate(1-currentAlpha);
+            textColor.a = currentAlpha;
+            abilityIndicator.heightText.color = textColor;
+            
+            if (currentHeight >= criticalHeightThreshold)
             {
-                float currentHeight = beyMovement.transform.position.y;
-                
-                // Calculate alpha based on distance from critical threshold
-                float distanceToCritical = Mathf.Max(0,  criticalHeightThreshold - currentHeight);
-                float maxDistance = currentHeight; // Use current height as reference for full range
-                float alphaLerp = Mathf.Clamp01(1f - (distanceToCritical / Mathf.Max(criticalHeightThreshold, 0.1f)));
-                float currentAlpha = Mathf.Lerp(minHeightAlpha, maxHeightAlpha, alphaLerp);
-                
-                // Set text with alpha
-                Color textColor = abilityIndicator.heightText.color;
-                textColor.a = currentAlpha;
-                abilityIndicator.heightText.color = textColor;
-                
-                if (currentHeight >= criticalHeightThreshold)
-                {
-                    abilityIndicator.heightText.SetText("CRITICAL");
-                }
-                else
-                {
-                    float heightInFeet = currentHeight * metersToFeet;
-                    abilityIndicator.heightText.SetText($"{heightInFeet:F1} ft");
-                }
+                abilityIndicator.heightText.SetText("CRITICAL");
+            }
+            else
+            {
+                float heightInFeet = currentHeight * metersToFeet;
+                abilityIndicator.heightText.SetText($"{heightInFeet:F1} ft");
             }
         }
     }

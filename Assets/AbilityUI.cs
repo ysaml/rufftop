@@ -19,6 +19,10 @@ public class AbilityUI : MonoBehaviour
     
     [SerializeField] Vector2 indicatorOffset = Vector2.zero;
     [SerializeField] float followSmoothness = 5f;
+    [SerializeField] float criticalHeightThreshold = 2f; // Height in meters below which to show "CRITICAL"
+    [SerializeField] float metersToFeet = 3.28084f; // Conversion factor from meters to feet
+    [SerializeField] float minHeightAlpha = 0.3f; // Alpha at safe height
+    [SerializeField] float maxHeightAlpha = 1f; // Alpha at critical height
     
     private Canvas canvas;
     private RectTransform canvasRectTransform;
@@ -30,6 +34,7 @@ public class AbilityUI : MonoBehaviour
         public GameObject abilityIndicatorObject;
         public RectTransform abilityIndicatorRectTransform;
         public TextMeshProUGUI playerNameText;
+        public TextMeshProUGUI heightText;
         public Image dashCooldownImage;
         public Image shieldCooldownImage;
         public Slider shieldBarSlider;
@@ -115,6 +120,33 @@ public class AbilityUI : MonoBehaviour
             {
                 abilityIndicator.shieldBarSlider.fillRect.GetComponent<Image>().color = shieldBarGradient.Evaluate(shieldPercent);
             }
+
+            // Update height display
+            if (abilityIndicator.heightText != null)
+            {
+                float currentHeight = beyMovement.transform.position.y;
+                
+                // Calculate alpha based on distance from critical threshold
+                float distanceToCritical = Mathf.Max(0, currentHeight - criticalHeightThreshold);
+                float maxDistance = currentHeight; // Use current height as reference for full range
+                float alphaLerp = Mathf.Clamp01(1f - (distanceToCritical / Mathf.Max(criticalHeightThreshold, 0.1f)));
+                float currentAlpha = Mathf.Lerp(minHeightAlpha, maxHeightAlpha, alphaLerp);
+                
+                // Set text with alpha
+                Color textColor = abilityIndicator.heightText.color;
+                textColor.a = currentAlpha;
+                abilityIndicator.heightText.color = textColor;
+                
+                if (currentHeight <= criticalHeightThreshold)
+                {
+                    abilityIndicator.heightText.SetText("CRITICAL");
+                }
+                else
+                {
+                    float heightInFeet = currentHeight * metersToFeet;
+                    abilityIndicator.heightText.SetText($"{heightInFeet:F1} ft");
+                }
+            }
         }
     }
 
@@ -122,6 +154,8 @@ public class AbilityUI : MonoBehaviour
         for (int i = 0; i < numberOfPlayers; i++) {
             if (i < beyMovements.Count) {
                 abilityIndicators[i].playerNameText.SetText(beyMovements[i].getBeyName);
+                if (abilityIndicators[i].heightText != null)
+                    abilityIndicators[i].heightText.SetText("0.0 ft");
                 abilityIndicators[i].abilityIndicatorObject.SetActive(true);
             } else {
                 abilityIndicators[i].abilityIndicatorObject.SetActive(false);

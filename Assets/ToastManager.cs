@@ -29,7 +29,6 @@ public class ToastManager : MonoBehaviour
     [Header("Defaults")]
     public GameObject toastBoxPrefab;
     public ToastPosition defaultPosition = ToastPosition.Top;
-    public Vector2 toastSize = new Vector2(360, 60);
     public float spacing = 8f;
     public float showDuration = 3f;
     public float slideDuration = 0.25f;
@@ -44,13 +43,6 @@ public class ToastManager : MonoBehaviour
     public Color textColor = Color.white;
     public int baseFontSize = 18;
 
-    [Header("Text Styling")]
-    public TMP_FontAsset customFont;
-    public Vector4 textMargin = new Vector4(12, 8, 12, 8); // left, top, right, bottom
-    public TextAlignmentOptions textAlignment = TextAlignmentOptions.MidlineLeft;
-    public bool enableAutoSizing = false;
-    public int minFontSize = 8;
-    public int maxFontSize = 72;
 
     [Header("Behavior")]
     public bool debugLogging = false;
@@ -172,7 +164,6 @@ public class ToastManager : MonoBehaviour
             go.SetActive(false);
 
             var rt = go.AddComponent<RectTransform>();
-            rt.sizeDelta = toastSize;
             rt.pivot = new Vector2(0.5f, 0.5f);
 
             // Background
@@ -194,8 +185,6 @@ public class ToastManager : MonoBehaviour
             var txtRt = textGO.GetComponent<RectTransform>();
             txtRt.anchorMin = new Vector2(0, 0);
             txtRt.anchorMax = new Vector2(1, 1);
-            txtRt.offsetMin = new Vector2(textMargin.x, textMargin.w);
-            txtRt.offsetMax = new Vector2(-textMargin.z, -textMargin.y);
 
             // CanvasGroup
             go.AddComponent<CanvasGroup>();
@@ -361,8 +350,6 @@ public class ToastManager : MonoBehaviour
                     txt.text = message;
                     ApplyTextStyling(txt);
                 }
-
-                rt.sizeDelta = toastSize;
             }
 
             cg.alpha = 0f;
@@ -397,20 +384,8 @@ public class ToastManager : MonoBehaviour
         try
         {
             txt.color = textColor;
-            txt.alignment = textAlignment;
-            txt.fontSize = CalculateFontSize(toastSize);
             txt.wordWrappingRatios = 0.4f;
             txt.overflowMode = TextOverflowModes.Truncate;
-
-            if (customFont != null)
-                txt.font = customFont;
-
-            if (enableAutoSizing)
-            {
-                txt.enableAutoSizing = true;
-                txt.fontSizeMin = minFontSize;
-                txt.fontSizeMax = maxFontSize;
-            }
         }
         catch (System.Exception ex)
         {

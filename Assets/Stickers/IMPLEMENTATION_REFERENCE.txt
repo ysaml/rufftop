@@ -1,0 +1,387 @@
+// STICKER SYSTEM - IMPLEMENTATION CHECKLIST AND REFERENCE
+
+=============================================================================
+STEP-BY-STEP IMPLEMENTATION
+=============================================================================
+
+✅ 1. CORE FILES CREATED
+   - ISticker.cs                  : Interface for all stickers
+   - Sticker.cs                   : Base class for all stickers
+   - ActiveSticker.cs             : Base class for active abilities
+   - PassiveSticker.cs            : Base class for passive abilities
+   - StickerManager.cs            : Manager component for Bey
+
+✅ 2. EXAMPLE STICKERS PROVIDED
+   - BubblegumSticker.cs          : Active - Creates bubble that slows enemies
+   - ReactorSticker.cs            : Passive - Repels when shield < 50%
+   - InfernoSticker.cs            : Active - Fire trail that damages
+   - ShieldBoostSticker.cs        : Passive - Boost shield regen
+
+✅ 3. INTEGRATION COMPLETED
+   - BeyMovement.cs              : Modified to trigger active stickers on Dash
+   - Part.cs                      : Modified to support sticker storage
+   - StickerSetup.cs             : Helper for easy sticker application
+
+✅ 4. DOCUMENTATION PROVIDED
+   - STICKER_SYSTEM_README.md     : Complete system documentation
+   - QUICK_START.md               : 5-minute setup guide
+   - This file                    : Implementation reference
+
+=============================================================================
+HOW THE SYSTEM WORKS
+=============================================================================
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│                         ACTIVE STICKER FLOW                             │
+└─────────────────────────────────────────────────────────────────────────┘
+
+Player Input (Dash)
+        ↓
+BeyMovement.Dash() method called
+        ↓
+Calls StickerManager.ActivateAllActiveStickers() via reflection
+        ↓
+For each ActiveSticker on the Bey:
+   1. Check CanActivate() - cooldown must be <= 0
+   2. If true, call TriggerAbility()
+      a. Calls Activate() - YOUR CUSTOM LOGIC HERE
+      b. Sets cooldown timer
+        ↓
+Result: Ability executes (e.g., Bubble created, Fire trail spawned)
+
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│                        PASSIVE STICKER FLOW                             │
+└─────────────────────────────────────────────────────────────────────────┘
+
+Every Frame (Update)
+        ↓
+StickerManager.Update() called
+        ↓
+For each PassiveSticker on the Bey:
+   1. Call OnUpdate() - reduces cooldown timer
+   2. Call UpdatePassive() - any continuous effects
+   3. Call CheckAndTrigger()
+      a. Check CanTriggerPassive() - YOUR CONDITION HERE
+      b. If true and cooldown ready, call Trigger()
+         - YOUR CUSTOM LOGIC HERE
+      c. Set cooldown timer
+        ↓
+Result: Passive ability triggers when condition met (e.g., Shield < 50%)
+
+
+=============================================================================
+FILE LOCATIONS (Create if needed)
+=============================================================================
+
+Assets/Stickers/
+├── ISticker.cs
+├── Sticker.cs
+├── ActiveSticker.cs
+├── PassiveSticker.cs
+├── StickerManager.cs
+├── StickerSetup.cs
+├── STICKER_SYSTEM_README.md
+├── QUICK_START.md
+└── Examples/
+    ├── BubblegumSticker.cs
+    ├── ReactorSticker.cs
+    ├── InfernoSticker.cs
+    └── ShieldBoostSticker.cs
+
+=============================================================================
+QUICK REFERENCE - CLASS STRUCTURE
+=============================================================================
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ ActiveSticker (extends Sticker)                                          │
+├──────────────────────────────────────────────────────────────────────────┤
+│ Properties:                                                              │
+│  - activeCooldown: float          (Cooldown duration in seconds)         │
+│  - cooldownTimer: float           (Time remaining, managed internally)   │
+│                                                                          │
+│ Key Methods:                                                             │
+│  - Activate()                     (Override: implement ability logic)    │
+│  - CanActivate(): bool            (Check cooldown, can override)        │
+│  - TriggerAbility()               (Call to trigger, handles cooldown)    │
+│  - GetCooldownRemaining(): float  (Returns seconds remaining)            │
+│  - GetCooldownPercent(): float    (Returns 0-1 for UI bars)             │
+│                                                                          │
+│ Example: Bubblegum creates bubble when Dash pressed                     │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ PassiveSticker (extends Sticker)                                         │
+├──────────────────────────────────────────────────────────────────────────┤
+│ Properties:                                                              │
+│  - triggerCooldown: float         (Cooldown between triggers)            │
+│  - cooldownTimer: float           (Time remaining, managed internally)   │
+│                                                                          │
+│ Key Methods:                                                             │
+│  - CanTriggerPassive(): bool      (Override: implement condition)        │
+│  - Trigger()                      (Override: implement ability logic)    │
+│  - CheckAndTrigger()              (Automatically called, checks & runs)  │
+│  - UpdatePassive()                (Override: continuous effects)         │
+│  - GetCooldownRemaining(): float  (Returns seconds remaining)            │
+│  - GetCooldownPercent(): float    (Returns 0-1 for UI bars)             │
+│                                                                          │
+│ Example: Reactor triggers explosion when shield < 50%                   │
+└──────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ StickerManager (MonoBehaviour)                                           │
+├──────────────────────────────────────────────────────────────────────────┤
+│ Key Methods:                                                             │
+│  - ApplySticker(Sticker sticker)                                         │
+│  - RemoveSticker(string stickerID)                                       │
+│  - ActivateAllActiveStickers()                                           │
+│  - GetSticker(string stickerID): Sticker                                 │
+│  - HasSticker(string stickerID): bool                                    │
+│  - GetAllStickers(): IReadOnlyDictionary<string, Sticker>               │
+│  - GetActiveStickers(): IReadOnlyList<ActiveSticker>                    │
+│  - GetPassiveStickers(): IReadOnlyList<PassiveSticker>                  │
+│                                                                          │
+│ Note: Add to Bey GameObject and it manages all stickers                 │
+└──────────────────────────────────────────────────────────────────────────┘
+
+=============================================================================
+COMMON PATTERNS
+=============================================================================
+
+PATTERN 1: Simple Active Sticker
+─────────────────────────────────
+public class MyActiveSticker : ActiveSticker
+{
+    protected override void Awake()
+    {
+        base.Awake();
+        stickerID = "MyActive";
+        activeCooldown = 3f;
+    }
+
+    public override void Activate()
+    {
+        // Do something
+        // Access: ownerBey.getCurrentSpin, ownerBey.transform, etc.
+    }
+}
+
+PATTERN 2: Simple Passive Sticker
+──────────────────────────────────
+public class MyPassiveSticker : PassiveSticker
+{
+    [SerializeField] private float triggerValue = 50f;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        stickerID = "MyPassive";
+        triggerCooldown = 1.5f;
+    }
+
+    public override bool CanTriggerPassive()
+    {
+        return ownerBey.getShieldBar < triggerValue;
+    }
+
+    public override void Trigger()
+    {
+        // Do something when condition met
+    }
+}
+
+PATTERN 3: Passive with Continuous Effect
+───────────────────────────────────────────
+public class MyPassiveSticker : PassiveSticker
+{
+    private float boostAmount = 1.5f;
+
+    public override void UpdatePassive()
+    {
+        // Called every frame, apply continuous effect
+        // This is separate from the triggered effect
+    }
+
+    public override bool CanTriggerPassive()
+    {
+        return ownerBey.getCurrentSpin > 600f;
+    }
+
+    public override void Trigger()
+    {
+        // One-time effect when triggered
+    }
+}
+
+=============================================================================
+INTEGRATION POINTS IN YOUR CODE
+=============================================================================
+
+1. BeyMovement.cs - ALREADY MODIFIED
+   ✓ Added stickerManager field
+   ✓ Initialize in Awake()
+   ✓ Call ActivateAllActiveStickers() in Dash()
+
+2. Part.cs - ALREADY MODIFIED
+   ✓ Added stickers list
+   ✓ Added GetStickers(), AddSticker(), RemoveSticker()
+   → Use this to attach stickers to specific parts
+
+3. Your Custom Code - WHAT YOU NEED TO DO
+   Add these lines wherever you initialize a Bey:
+
+   // Option A: Using StickerSetup (easiest)
+   bey.gameObject.AddComponent<StickerSetup>();
+
+   // Option B: Manual application
+   var stickerManager = bey.GetStickerManager;
+   var bubblegum = bey.gameObject.AddComponent<BubblegumSticker>();
+   stickerManager.GetType().GetMethod("ApplySticker")
+       .Invoke(stickerManager, new object[] { bubblegum });
+
+=============================================================================
+ACCESSING STICKER MANAGER VIA REFLECTION
+=============================================================================
+
+Since StickerManager is stored as MonoBehaviour to avoid type conflicts,
+use reflection to call its methods:
+
+// Apply sticker
+var applyMethod = stickerManager.GetType().GetMethod("ApplySticker");
+applyMethod.Invoke(stickerManager, new object[] { sticker });
+
+// Remove sticker
+var removeMethod = stickerManager.GetType().GetMethod("RemoveSticker");
+removeMethod.Invoke(stickerManager, new object[] { "StickerID" });
+
+// Check if has sticker
+var hasMethod = stickerManager.GetType().GetMethod("HasSticker");
+bool exists = (bool)hasMethod.Invoke(stickerManager, new object[] { "StickerID" });
+
+// Get all stickers
+var getAllMethod = stickerManager.GetType().GetMethod("GetAllStickers");
+var stickers = getAllMethod.Invoke(stickerManager, null);
+
+=============================================================================
+DEBUGGING
+=============================================================================
+
+Enable Debug Mode on Sticker:
+1. Select sticker GameObject in Inspector
+2. Check "Debug Mode" checkbox
+3. Open Console tab
+4. Look for logs like: [StickerID] Message
+
+Check StickerManager Debug:
+1. Select GameObject with StickerManager
+2. Check "Debug Mode" checkbox
+3. See logs like: [StickerManager] Applied sticker 'Bubblegum'
+
+=============================================================================
+COOLDOWN DISPLAY IN UI
+=============================================================================
+
+For displaying cooldown progress bars:
+
+// Active sticker
+float percent = activeSticker.GetCooldownPercent();  // 0-1
+float remaining = activeSticker.GetCooldownRemaining();  // seconds
+
+// Passive sticker
+float percent = passiveSticker.GetCooldownPercent();  // 0-1
+float remaining = passiveSticker.GetCooldownRemaining();  // seconds
+
+// Update UI bar
+cooldownBar.fillAmount = percent;
+cooldownText.text = remaining.ToString("F1") + "s";
+
+=============================================================================
+BEST PRACTICES
+=============================================================================
+
+DO:
+✓ Use descriptive stickerID values ("Bubblegum", not "s1")
+✓ Set realistic cooldowns (3-5s for active, 1-3s for passive triggers)
+✓ Keep CanTriggerPassive() lightweight (direct checks, no complex math)
+✓ Add visual/audio feedback to abilities
+✓ Use Log() and LogWarning() for debugging
+✓ Initialize stickerID and cooldown in Awake()
+
+DON'T:
+✗ Use the same stickerID for different sticker types
+✗ Set cooldown to 0 if you want it to have a cooldown
+✗ Call Awake() manually - let Unity handle it
+✗ Store stickers as concrete types - use MonoBehaviour where possible
+✗ Do heavy calculations in CanTriggerPassive()
+✗ Forget to check if ownerBey != null before using it
+
+=============================================================================
+EXAMPLE: FULL STICKER IMPLEMENTATION
+=============================================================================
+
+public class FireShieldSticker : PassiveSticker
+{
+    [Header("Settings")]
+    [SerializeField] private float shieldThreshold = 0.3f;  // 30%
+    [SerializeField] private float damagePerSecond = 10f;
+    [SerializeField] private float effectRadius = 2f;
+
+    protected override void Awake()
+    {
+        base.Awake();
+        stickerID = "FireShield";
+        triggerCooldown = 1.5f;  // Can trigger every 1.5s
+    }
+
+    public override bool CanTriggerPassive()
+    {
+        if (ownerBey == null) return false;
+        
+        float shieldPercent = ownerBey.getShieldBar / 100f;
+        return shieldPercent < shieldThreshold;
+    }
+
+    public override void Trigger()
+    {
+        Log("FireShield activated - shield below 30%!");
+        DamageNearbyEnemies();
+    }
+
+    private void DamageNearbyEnemies()
+    {
+        Collider[] nearby = Physics.OverlapSphere(
+            ownerBey.transform.position, 
+            effectRadius
+        );
+
+        foreach (Collider col in nearby)
+        {
+            BeyMovement target = col.GetComponent<BeyMovement>();
+            if (target != null && target != ownerBey)
+            {
+                target.TakeDamage(damagePerSecond);
+            }
+        }
+    }
+
+    public override void UpdatePassive()
+    {
+        // Optional: Continuous visual effect
+        // Emit particles while passive is "watching"
+    }
+}
+
+=============================================================================
+NEXT STEPS
+=============================================================================
+
+1. ✅ Files are created - no action needed
+2. ⏳ In Unity Editor, scripts will auto-compile
+3. 📝 Read QUICK_START.md for setup instructions
+4. 🎮 Add StickerSetup to your Bey to auto-apply example stickers
+5. 💡 Create your own sticker by copying the examples
+6. 🎨 Add VFX and sounds to make abilities feel impactful
+7. ⚖️  Balance cooldowns for gameplay feel
+8. 🧪 Test with actual battle scenarios
+
+=============================================================================

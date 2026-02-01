@@ -1,0 +1,651 @@
+using System.Collections;
+using System.Collections.Generic;
+using SmallHedge.SoundManager;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.InputSystem;
+public enum BeyState
+    {
+        Spinning,
+        Fallen,
+        Offline
+    }
+[RequireComponent(typeof(Rigidbody))]
+public class BeyMovement : MonoBehaviour
+{
+    public BeyState CurrentState { get; private set; } = BeyState.Offline;
+
+    public BeyState GetState()
+    {
+        return CurrentState;
+    }
+
+    private MonoBehaviour localStickerManager;
+    public MonoBehaviour GetLocalStickerManager => localStickerManager;
+
+    [SerializeField] int coins = 0;
+    public int getCoins => coins;
+    public void AddCoins(int amount)
+    {
+        coins += amount;
+    }
+    public void DeductCoins(int amount)
+    {
+        coins = Mathf.Max(0, coins - amount);
+    }
+    [SerializeField] int points = 0;
+    public int getPoints => points;
+    public void AddPoints(int amount)
+    {
+        points += amount;
+    }
+    public void DeductPoints(int amount)
+    {
+        points = Mathf.Max(0, points - amount);
+    }
+    [Header("Bey UI")]
+    [SerializeField] string beyName = "DefaultBey";
+    public string getBeyName => beyName;
+    [SerializeField] bool isAI = false;
+    public bool GetIsAI => isAI;
+
+    [SerializeField] float shieldBar = 100f;
+    float maxShieldBar = 100f;
+    public float getShieldBar => shieldBar;
+    [SerializeField] float shieldRegenRate = 5f; // shield health per second based on resistance
+    [SerializeField] float shieldRegenDelay = 0.5f; // delay before shield starts regenerating
+    float shieldRegenTimer = 0f; // countdown timer
+    Coroutine shieldRegenCoroutine;
+
+    public string setBeyName(string value)
+    {
+        beyName = value;
+        return beyName;
+    }
+
+    [Header("Spin / Visual")]
+    [SerializeField] float visualSpin = 1200f;
+    float startVisualSpin;
+    [SerializeField] float initialSpin = 1200f;            // degrees per second when started
+    [SerializeField] float spinToMoveSpeedRatio = 0.01f;     // scales spin to movement speed
+    //[SerializeField] float spinDecayPerSecond = 60f;       // degrees/s lost per second
+    [SerializeField] Transform visualTransform = null;     // child to rotate for visual spin (optional)
+    [SerializeField] ParticleSystem shieldBreakEffect;
+    [Header("Collision / Interaction")]
+    [SerializeField] float collisionForceMultiplier = 1.0f; // scales force applied during collision
+    public float getCollisionForceMultiplier => collisionForceMultiplier;
+    [SerializeField] float spinTransferRatio = 0.25f;       // fraction of spin transferred to 
+    [SerializeField] float resistance = 0.1f;              
+    [SerializeField] float weight = 0f;
+    public float getWeight => weight;
+    public float getSpinTransferRatio => spinTransferRatio; 
+    public float getCurrentResistance => resistance;
+    public float getCurrentSpin => currentSpin;
+    public float getInitialSpin => initialSpin;
+    [SerializeField] LayerMask beyLayer = ~0;              // layer mask to detect other beys
+    [SerializeField] GameObject shieldObject;
+    [SerializeField] ParticleSystem dashEffect;
+    [SerializeField] ParticleSystem shieldEffect;
+    [Header("Movement")]
+    [SerializeField] float dashForce = 5f;
+    [SerializeField] float moveSpeed = 10f; // Speed multiplier for directional movement
+    [SerializeField] float maxMoveSpeed = 15f; // Maximum velocity from player input
+    [SerializeField] float moveAcceleration = 20f; // How fast the bey accelerates
+    [SerializeField] float directionLerpSpeed = 5f; // How fast the direction lerps to target
+    [SerializeField] float initialShieldCooldown = 3f;
+    [SerializeField] float initialDashCooldown = 3f;
+    float shieldCooldown = 3f;
+    public float GetCurrentShieldCooldown => initialShieldCooldown;
+    float dashCooldown = 3f;
+    public float GetCurrentDashCooldown => initialDashCooldown;
+    
+    private Vector2 moveInput = Vector2.zero;
+    private Vector3 currentMoveDirection = Vector3.zero;
+
+    [Header("Events")]
+    public UnityEvent<BeyMovement> onDash = new UnityEvent<BeyMovement>();
+    public UnityEvent<BeyMovement> onShield = new UnityEvent<BeyMovement>();
+    public UnityEvent<BeyMovement> onShieldBreak = new UnityEvent<BeyMovement>();
+    public UnityEvent<BeyMovement> onTakeDamage = new UnityEvent<BeyMovement>();
+
+    [Header("Surface Alignment")]
+    [SerializeField] LayerMask surfaceMask = ~0;
+    [SerializeField] float surfaceRayDistance = 2f;
+    [SerializeField] float alignSpeed = 8f;                 // how fast to align rotation to surface
+    [SerializeField] float alignRayOffset = 0.2f;           // cast start height above bey origin
+
+    [SerializeField] List<GameObject> objectsToAddColliders;
+    Rigidbody rb;
+    public Rigidbody GetRigidbody => rb;
+    float currentSpin;    // degrees/sec
+
+    // new coroutine handle for spin ramp
+    Coroutine spinUpCoroutine;
+
+    [Header("Smoke Trail")]
+    [SerializeField] ParticleSystem smokeTrailPrefab = null; // assign a smoke/trail prefab in inspector
+
+    private Crown crown;
+    private Link link;
+    private Driver driver;
+    const float inputDeadzone = 0.5f;
+    
+    private BeyAIController aiController;
+
+    void Awake()
+    {
+        rb = GetComponent<Rigidbody>();
+        
+        // Get or create local sticker manager
+        localStickerManager = GetComponent<MonoBehaviour>();
+        if (localStickerManager == null || localStickerManager.GetType().Name != "BeyLocalStickerManager")
+        {
+            localStickerManager = gameObject.AddComponent(System.Type.GetType("BeyLocalStickerManager")) as MonoBehaviour;
+        }
+        
+        // Get AI controller if this is an AI bey
+        aiController = GetComponent<BeyAIController>();
+    }
+    void Start()
+    {
+        rb.useGravity = false;
+
+        // start with NO initial spin by default
+        currentSpin = 0f;
+        startVisualSpin = visualSpin;
+        dashCooldown = initialDashCooldown;
+        shieldCooldown = initialShieldCooldown;
+        dashEffect.Stop();
+        
+        // Set initial move direction towards center (0,0,0)
+        currentMoveDirection = (Vector3.zero - transform.position).normalized;
+        currentMoveDirection.y = 0; // Keep movement on horizontal plane
+        
+        // intentionally do not start spinning automatically
+        // use StartSpin, StartSpinGradual or AddSpin externally to begin spinning
+        smokeTrailPrefab.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        // ...existing code...
+    
+        // Auto-register with indicator manager
+        if (BeyGroundIndicatorManager.instance != null)
+        {
+            BeyGroundIndicatorManager.instance.RegisterBey(this);
+        }
+    }
+
+
+    void OnDestroy()
+    {
+        // Auto-unregister
+        if (BeyGroundIndicatorManager.instance != null)
+        {
+            BeyGroundIndicatorManager.instance.UnregisterBey(this);
+        }
+    }
+
+    void OnDisable()
+    {
+        // Unregister when disabled
+        if (BeyGroundIndicatorManager.instance != null)
+        {
+            BeyGroundIndicatorManager.instance.UnregisterBey(this);
+        }
+    }
+
+    void OnEnable()
+    {
+        // Re-register when enabled
+        if (BeyGroundIndicatorManager.instance != null)
+        {
+            BeyGroundIndicatorManager.instance.RegisterBey(this);
+        }
+    }
+    public void ResetCoins()
+    {
+        coins = 0;
+    }
+
+    public void ResetPoints()
+    {
+        points = 0;
+    }
+
+    public void Initialize(float spin, float weight, float resistance, string beyName, bool isAI = false)
+    {
+        initialSpin = spin;
+        this.resistance = resistance;
+        this.weight = weight;
+        this.isAI = isAI;
+        
+        // Add AI controller if this is an AI bey and it doesn't have one
+        if (isAI && aiController == null)
+        {
+            aiController = gameObject.AddComponent<BeyAIController>();
+        }
+        // Remove AI controller if this is not an AI bey but has one
+        else if (!isAI && aiController != null)
+        {
+            Destroy(aiController);
+            aiController = null;
+        }
+        
+        // refresh mesh colliders
+        List<MeshRenderer> childrens = new ();
+        foreach (var obj in objectsToAddColliders)
+        {
+            childrens.AddRange(obj.transform.GetComponentsInChildren<MeshRenderer>());
+        }
+        foreach (var child in childrens)
+        {
+            var meshCollider = child.gameObject.AddComponent<MeshCollider>();
+            meshCollider.convex = true;
+        }
+    }
+    public void OnMove(InputValue input)
+    {
+        if (CurrentState != BeyState.Spinning || isAI) return;
+        
+        Vector2 v = input.Get<Vector2>();
+
+        // Store the input for use in FixedUpdate
+        moveInput = v;
+    }
+    
+    /// <summary>
+    /// Public method for AI to set movement input directly (bypasses InputSystem).
+    /// </summary>
+    public void SetMoveInput(Vector2 input)
+    {
+        if (CurrentState != BeyState.Spinning) return;
+        moveInput = input;
+    }
+    public void SetComponent(Crown crown, Link link, Driver driver)
+    {
+        this.crown = crown;
+        this.link = link;
+        this.driver = driver;
+    }
+
+    public void ResetBlade()
+    {
+        CurrentState = BeyState.Offline;
+        rb.isKinematic = true;
+        rb.useGravity = false;
+        currentSpin = 0f;
+        visualSpin = 0f;
+        visualTransform.localRotation = Quaternion.identity;
+        shieldBreakEffect.Stop();
+        shieldObject.SetActive(false);
+        lowShield = true;
+    }
+
+    void Update()
+    {
+        if (CurrentState != BeyState.Spinning) return;
+        if (visualTransform == null) visualTransform = transform;
+
+        // rotate the visual to show spin around the bey local up (which will be aligned to surface)
+        // rotate in world space around the current up vector for consistent visuals on tilted surface
+        visualTransform.Rotate(transform.up, visualSpin * Time.deltaTime, Space.World);
+        shieldCooldown -= Time.deltaTime;
+        dashCooldown -= Time.deltaTime;
+        
+        // Shield regeneration
+        UpdateShieldRegeneration();
+        
+        // AI Logic is now handled by BeyAIController component
+    }
+
+    void FixedUpdate()
+    {
+        if (CurrentState != BeyState.Spinning) return;
+        
+        // Apply movement based on current direction
+        ApplyMovement();
+        
+        // Surface alignment (sample below the bey and orient to the surface normal)
+        Vector3 rayStart = transform.position + Vector3.up * alignRayOffset;
+        if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, surfaceRayDistance, surfaceMask))
+        {
+            Vector3 desiredUp = hit.normal;
+            // compute forward tangent so bey faces along the surface tangent rather than pointing into the slope
+            Vector3 desiredForward = Vector3.ProjectOnPlane(transform.forward, desiredUp);
+            if (desiredForward.sqrMagnitude < 1e-4f) desiredForward = Vector3.ProjectOnPlane(Vector3.forward, desiredUp);
+            desiredForward.Normalize();
+
+            // Manually calculate the desired rotation
+            Quaternion desiredRot = Quaternion.LookRotation(desiredForward, desiredUp);
+            
+            // Smoothly interpolate using Lerp on the quaternion components
+            float lerpT = Mathf.Clamp01(alignSpeed * Time.fixedDeltaTime);
+            Quaternion smoothedRot = Quaternion.Lerp(rb.rotation, desiredRot, lerpT);
+            
+            // use MoveRotation so physics stays coherent
+            rb.MoveRotation(smoothedRot);
+
+            // If we have a smoke trail prefab/instance, enable and position it at the contact point
+            if (smokeTrailPrefab != null)
+            {
+                if (!smokeTrailPrefab.isPlaying)
+                    smokeTrailPrefab.Play(true);
+            }
+        }
+        else
+        {
+            // no surface contact -> stop smoke trail
+            if (smokeTrailPrefab != null && smokeTrailPrefab.isPlaying)
+            {
+                smokeTrailPrefab.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+        }
+    }
+
+    private void ApplyMovement()
+    {
+        // Lerp to target direction if input is significant
+        if (Mathf.Abs(moveInput.x) > inputDeadzone || Mathf.Abs(moveInput.y) > inputDeadzone)
+        {
+            Vector3 targetDirection = new Vector3(moveInput.x, 0f, moveInput.y).normalized;
+            currentMoveDirection = Vector3.Lerp(currentMoveDirection, targetDirection, directionLerpSpeed * Time.fixedDeltaTime);
+        }
+        
+        // Calculate target velocity based on current direction
+        Vector3 targetVelocity = currentSpin * moveSpeed * spinToMoveSpeedRatio * currentMoveDirection;
+        
+        // Get current horizontal velocity
+        Vector3 currentVelocity = new(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+        
+        // Calculate the force needed to reach target velocity
+        Vector3 velocityDifference = targetVelocity - currentVelocity;
+        
+        // Apply acceleration force
+        Vector3 force = velocityDifference * moveAcceleration;
+        
+        // Clamp the force to prevent excessive acceleration
+        if (force.magnitude > moveAcceleration)
+        {
+            force = force.normalized * moveAcceleration;
+        }
+        
+        // Apply the force
+        rb.AddForce(force, ForceMode.Force);
+        
+        // Clamp the horizontal velocity to max speed
+        Vector3 horizontalVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+        if (horizontalVelocity.magnitude > maxMoveSpeed)
+        {
+            horizontalVelocity = horizontalVelocity.normalized * maxMoveSpeed;
+            rb.linearVelocity = new Vector3(horizontalVelocity.x, rb.linearVelocity.y, horizontalVelocity.z);
+        }
+    }
+    void OnCollisionEnter(Collision collision)
+    {
+        // if collided with a bey, apply explosion-style repulsion
+        if (((1 << collision.gameObject.layer) & beyLayer) != 0)
+        {
+            BeyMovement otherBey = collision.gameObject.GetComponent<BeyMovement>();
+            Vector3 contactPoint = collision.contacts != null && collision.contacts.Length > 0 ? collision.contacts[0].point : transform.position;
+            ImpactManager.Instance.CreateImpact(contactPoint, new List<BeyMovement> { otherBey, this });
+            SquishSquashPresets.Squash(visualTransform, 0.1f).OnComplete(() => {
+                // Do something when the squish is complete
+                SquishSquashPresets.Squish(visualTransform, 0.3f).OnComplete(() => {
+                    // Return to normal
+                    SquishSquashPresets.Elastic(visualTransform, 0.1f);
+                });
+            });
+            // inform the other bey about the hit so it can update its internal state
+            //otherBey.ReceiveImpact(currentSpin * spinTransferRatio, epicenter);
+            //ReceiveImpact(otherBey.currentSpin * spinTransferRatio * 0.5f, epicenter);
+            //Debug.Log($"{beyName} hit {otherBey.beyName}");
+            //SoundManager.PlaySound(SoundType.BeyHit);
+            return;
+        }
+    }
+    // Public API ----------------------------------------------------
+
+    // start or set spin (degrees/sec)
+    public void StartSpin(float spin)
+    {
+        rb.rotation = Quaternion.Euler(Random.rotation.eulerAngles.x, Random.rotation.eulerAngles.y,Random.rotation.eulerAngles.z);
+        currentSpin = spin;
+        CurrentState = BeyState.Spinning;
+        //rb.AddTorque(transform.up * spin, ForceMode.Impulse);
+    }
+
+    public void AddSpin(float spin)
+    {
+        currentSpin += spin;
+    }
+
+    // read-only current spin for others
+    // New: start spinning gradually from currentSpin up to targetSpin over duration (seconds)
+    public void StartSpinGradual(float duration)
+    {
+        CurrentState = BeyState.Spinning;
+        if (spinUpCoroutine != null) StopCoroutine(spinUpCoroutine);
+        spinUpCoroutine = StartCoroutine(SpinUpRoutine(initialSpin, duration));
+    }
+
+    IEnumerator SpinUpRoutine(float targetSpin, float duration)
+    {
+        currentSpin = targetSpin;
+        float visualTarget = startVisualSpin;
+
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float newSpin = Mathf.Lerp(visualSpin, visualTarget, t);
+            visualSpin = newSpin;
+            yield return null;
+        }
+        spinUpCoroutine = null;
+    }
+    public void Shield()
+    {
+        if (CurrentState != BeyState.Spinning) return;
+        if(shieldCooldown < 0 )
+            StartCoroutine(StartShield());
+    }
+    bool isShielding = false;
+    public bool IsShielding => isShielding;
+    bool lowShield = true;
+    IEnumerator StartShield()
+    {
+        onShield.Invoke(this);
+        isShielding = true;
+        SoundManager.PlaySound(SoundType.BeyShield, null, 0.7f);
+        shieldCooldown = initialShieldCooldown;
+        // Activate shield visuals/effects
+        float resist = resistance;
+        resistance = resist*3f;
+        shieldEffect.Emit(30);
+        shieldObject.SetActive(true);
+        yield return new WaitForSeconds(lowShield? 0.2f : 0.5f);
+        shieldObject.SetActive(false);
+        resistance = resist;
+        isShielding = false;
+    }
+
+    public void Dash()
+    {
+        if (CurrentState != BeyState.Spinning) return;
+        if (dashCooldown < 0)
+        {
+            onDash.Invoke(this);
+            SoundManager.PlaySound(SoundType.BeyDash, null, 0.7f);
+            
+            // Trigger active stickers when dashing
+            if (localStickerManager != null)
+            {
+                var activateMethod = localStickerManager.GetType().GetMethod("ActivateAllActiveStickers");
+                if (activateMethod != null)
+                {
+                    activateMethod.Invoke(localStickerManager, null);
+                }
+            }
+            
+            StartCoroutine(DashMovement());
+            dashCooldown = initialDashCooldown;
+        }
+    }
+
+    IEnumerator DashMovement()
+    {
+        float dashDuration = 0.05f; // how long the dash lasts
+        float elapsed = 0f;
+        
+        Vector3 dashDirection = isAI ?  (Vector3.zero - transform.position).normalized : currentMoveDirection ;
+        
+        while (elapsed < dashDuration)
+        {
+            elapsed += Time.deltaTime;
+            
+            // Apply velocity towards center
+            rb.linearVelocity += dashForce * Time.deltaTime * dashDirection;
+            yield return null;
+        }
+        
+        StartCoroutine(DashParticles());
+    }
+
+    IEnumerator DashParticles()
+    {
+        float timeToTurnOff = 0.5f;
+        dashEffect.Play();
+        yield return new WaitForSeconds(timeToTurnOff);
+        dashEffect.Stop();
+    }
+
+    // New: enable gravity on this rigidbody (activates gravity)
+    public void ActivateGravity()
+    {
+        if (rb == null) rb = GetComponent<Rigidbody>();
+        rb.isKinematic = false;
+        rb.useGravity = true;
+        rb.WakeUp();
+    }
+
+
+    public void Die()
+    {
+        if(CurrentState.Equals(BeyState.Offline)) return;
+        CameraController.Instance.Shake(0.2f, 50f, 0.5f);
+        CameraController.Instance.Shake(0.4f, 0.6f);
+        SoundManager.PlaySound(SoundType.BeyFall, null, 0.7f);
+        ParticleEffectManager.Instance.PlayEffect(transform.position, ParticleEffectType.Death);
+        transform.position = new Vector3(0, -30, 0); // Reset position
+        ResetBlade();
+        GameManager.Instance.CheckForWinner();
+        AddCoins(30 + crown.materialProperties.flatCoinBonus + link.materialProperties.flatCoinBonus + driver.materialProperties.flatCoinBonus); // TODO Implement Gold passive ability
+    }
+
+    public void winner()
+    {
+        AddPoints(2);
+        AddCoins(60 + crown.materialProperties.flatCoinBonus + link.materialProperties.flatCoinBonus + driver.materialProperties.flatCoinBonus); // TODO Implement Gold passive ability
+        ToastManager.ShowToast($"{beyName} is the winner! +2 points", ToastType.Success, 5f, ToastPosition.TopLeft);
+    }
+
+    public void SetState(BeyState state)
+    {
+        CurrentState = state;
+    }
+    public float currentDamageAmount = 0f;
+    // Shield and Damage System
+    public float TakeDamage(float damageAmount)
+    {
+        if (CurrentState != BeyState.Spinning) return 0f;
+        currentDamageAmount = damageAmount;
+
+        onTakeDamage.Invoke(this);
+        // Reduce shield bar
+        shieldBar -= currentDamageAmount / (1f + resistance);
+        float trueShieldBar = shieldBar;
+        shieldBar = Mathf.Max(0f, shieldBar);
+        
+        // Reset shield regeneration timer on impact
+        shieldRegenTimer = shieldRegenDelay;
+        if(IsShielding) {
+            PopupSystem.Instance.ShowPopup("PARRIED!", transform.position, PopupSystem.PopupMode.Move);
+        }
+        // Check if shield broke
+        if (trueShieldBar <= 0f )
+        {
+            ShieldBreak();
+        }
+        return trueShieldBar;
+    }
+
+    void ShieldBreak()
+    {
+        onShieldBreak.Invoke(this);
+        lowShield = true;
+        PopupSystem.Instance.ShowPopup("BREAK!", transform.position, PopupSystem.PopupMode.Shake);
+        shieldBreakEffect.Play();
+    }
+
+    void UpdateShieldRegeneration()
+    {
+        if (CurrentState != BeyState.Spinning || shieldBar >= maxShieldBar)
+            return;
+        
+        // Countdown delay before regeneration starts
+        if (shieldRegenTimer > 0f)
+        {
+            shieldRegenTimer -= Time.deltaTime;
+            return;
+        }
+
+        // Regenerate shield based on weight
+        float regenAmount = weight * shieldRegenRate * Time.deltaTime;
+        shieldBar = Mathf.Min(shieldBar + regenAmount, maxShieldBar);
+        if(shieldBar >= maxShieldBar)
+        {
+            lowShield = false;
+            shieldBreakEffect.Stop();
+        }
+    }
+
+    public float GetShieldBar()
+    {
+        return shieldBar;
+    }
+
+    public float GetMaxShieldBar()
+    {
+        return maxShieldBar;
+    }
+
+    public void SetMaxShieldBar(float maxValue)
+    {
+        maxShieldBar = maxValue;
+        shieldBar = Mathf.Min(shieldBar, maxShieldBar);
+    }
+
+    public bool IsShieldBroken()
+    {
+        return shieldBar <= 0f;
+    }
+
+    public void BreakRandomComponent()
+    {
+        float randomValue = Random.value;
+        if (randomValue < 0.33f)
+        {
+            // Break left component
+            crown.Break();
+        }
+        else if (randomValue < 0.66f)
+        {
+            // Break right component
+            link.Break();
+        }
+        else
+        {
+            // Break top component
+            driver.Break();
+        }
+    }
+}

@@ -1,0 +1,264 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class AbilityUI : MonoBehaviour
+{
+    [SerializeField] Sprite CooldownSprite;
+    [SerializeField] Sprite DashSprite;
+    [SerializeField] Sprite ShieldSprite;
+    [SerializeField] Gradient shieldBarGradient;
+    [SerializeField] float shieldBreakShakeDuration = 0.3f;
+    [SerializeField] float shieldBreakShakeMagnitude = 10f;
+
+    [SerializeField] List<BeyMovement> beyMovements;
+    [SerializeField] List<AbilityIndicator> abilityIndicators;
+    
+    [SerializeField] Vector2 indicatorOffset = Vector2.zero;
+    [SerializeField] float followSmoothness = 5f;
+    
+    private Canvas canvas;
+    private RectTransform canvasRectTransform;
+    private Dictionary<string, BeyMovement> beyMovementCache = new Dictionary<string, BeyMovement>();
+
+    [Serializable] struct AbilityIndicator
+    {
+        public string playerName;
+        public GameObject abilityIndicatorObject;
+        public RectTransform abilityIndicatorRectTransform;
+        public TextMeshProUGUI playerNameText;
+        public Image dashCooldownImage;
+        public Image shieldCooldownImage;
+        public Slider shieldBarSlider;
+    }
+    void OnEnable()
+    {
+        ListenToInput();
+        CacheBeyMovements();
+        // Initialize canvas reference if needed
+        if (canvas == null)
+        {
+            canvas = GetComponentInParent<Canvas>();
+            if (canvas != null)
+                canvasRectTransform = canvas.GetComponent<RectTransform>();
+        }
+    }
+
+    void CacheBeyMovements()
+    {
+        beyMovementCache.Clear();
+        foreach (var bey in beyMovements)
+        {
+            beyMovementCache[bey.name] = bey;
+        }
+    }
+
+    BeyMovement GetBeyMovement(string playerName)
+    {
+        BeyMovement result;
+        beyMovementCache.TryGetValue(playerName, out result);
+        return result;
+    }
+
+    void LateUpdate()
+    {
+        UpdateIndicatorPositions();
+    }
+
+    public void DeactivateBeyUI()
+    {
+        foreach (var abilityIndicator in abilityIndicators)
+        {
+            abilityIndicator.abilityIndicatorObject.SetActive(false);
+        }
+    }
+
+    void UpdateIndicatorPositions()
+    {
+
+        foreach (var abilityIndicator in abilityIndicators)
+        {
+            if (!abilityIndicator.abilityIndicatorObject.activeSelf)
+                continue;
+
+            // Find the corresponding BeyMovement
+            BeyMovement beyMovement = GetBeyMovement(abilityIndicator.playerName);
+
+            if (beyMovement == null || canvas == null || beyMovement.CurrentState != BeyState.Spinning)
+            {
+                abilityIndicator.abilityIndicatorObject.SetActive(false);
+                continue;
+            }
+
+            // Get world position of the Beyblade
+            Vector3 beyWorldPos = beyMovement.transform.position + (Vector3)indicatorOffset;
+
+            // Convert world position to canvas local position
+            Vector3 canvasLocalPos = canvasRectTransform.InverseTransformPoint(beyWorldPos);
+
+            // Smoothly move the indicator to the target position
+            abilityIndicator.abilityIndicatorRectTransform.localPosition = Vector3.Lerp(
+                abilityIndicator.abilityIndicatorRectTransform.localPosition,
+                canvasLocalPos,
+                Time.deltaTime * followSmoothness
+            );
+
+            // Update shield bar slider with gradient color
+            float shieldPercent = beyMovement.GetShieldBar() / beyMovement.GetMaxShieldBar();
+            abilityIndicator.shieldBarSlider.value = shieldPercent;
+            
+            // Apply gradient color based on shield percentage
+            if (shieldBarGradient != null)
+            {
+                abilityIndicator.shieldBarSlider.fillRect.GetComponent<Image>().color = shieldBarGradient.Evaluate(shieldPercent);
+            }
+        }
+    }
+
+    public void ActivatePlayers(int numberOfPlayers) {
+        for (int i = 0; i < numberOfPlayers; i++) {
+            if (i < beyMovements.Count) {
+                abilityIndicators[i].playerNameText.SetText(beyMovements[i].getBeyName);
+                abilityIndicators[i].abilityIndicatorObject.SetActive(true);
+            } else {
+                abilityIndicators[i].abilityIndicatorObject.SetActive(false);
+            }
+        }
+    }
+    public void ListenToInput()
+    {
+        foreach (var beyMovement in beyMovements)
+        {
+            beyMovement.onDash.AddListener(UpdateDashAbilityUI);
+            beyMovement.onShield.AddListener(UpdateShieldAbilityUI);
+            beyMovement.onShieldBreak.AddListener(OnShieldBreak);
+        }
+    }
+    void OnDisable()
+    {
+        StopListeningToInput();
+    }
+
+    public void StopListeningToInput()
+    {
+        foreach (var beyMovement in beyMovements)
+        {
+            beyMovement.onDash.RemoveListener(UpdateDashAbilityUI);
+            beyMovement.onShield.RemoveListener(UpdateShieldAbilityUI);
+            beyMovement.onShieldBreak.RemoveListener(OnShieldBreak);
+        }
+    }
+
+    public void UpdateDashAbilityUI(BeyMovement beyMovement)
+    {
+        foreach (var ability in abilityIndicators)
+        {
+            if (beyMovement.name == ability.playerName)
+            {
+                StartCoroutine(StartCooldownDash(ability));
+            }
+        }
+    }
+
+    public void UpdateShieldAbilityUI(BeyMovement beyMovement)
+    {
+        foreach (var ability in abilityIndicators)
+        {
+            if (beyMovement.name == ability.playerName)
+            {
+                StartCoroutine(StartCooldownShield(ability));
+            }
+        }
+    }
+
+    IEnumerator StartCooldownDash(AbilityIndicator abilityIndicator)
+    {
+        abilityIndicator.dashCooldownImage.fillAmount = 0f;
+        
+        // Find the corresponding BeyMovement to get initial cooldown
+        BeyMovement beyMovement = null;
+        foreach (var bey in beyMovements)
+        {
+            if (bey.name == abilityIndicator.playerName)
+            {
+                beyMovement = bey;
+                break;
+            }
+        }
+        
+        if (beyMovement == null) yield break;
+        
+        float initialCooldown = beyMovement.GetCurrentDashCooldown;
+        float timer = initialCooldown;
+        
+        while (timer > 0f)
+        {
+            timer -= Time.deltaTime;
+            abilityIndicator.dashCooldownImage.fillAmount = Mathf.Clamp01(1f - (timer / initialCooldown));
+            yield return null;
+        }
+        
+        abilityIndicator.dashCooldownImage.fillAmount = 1f;
+    }
+
+    IEnumerator StartCooldownShield(AbilityIndicator abilityIndicator)
+    {
+        abilityIndicator.shieldCooldownImage.fillAmount = 0f;
+        
+        // Find the corresponding BeyMovement to get initial cooldown
+        BeyMovement beyMovement = null;
+        foreach (var bey in beyMovements)
+        {
+            if (bey.name == abilityIndicator.playerName)
+            {
+                beyMovement = bey;
+                break;
+            }
+        }
+        
+        if (beyMovement == null) yield break;
+        
+        float initialCooldown = beyMovement.GetCurrentShieldCooldown;
+        float timer = initialCooldown;
+        
+        while (timer > 0f)
+        {
+            timer -= Time.deltaTime;
+            abilityIndicator.shieldCooldownImage.fillAmount = Mathf.Clamp01(1f - (timer / initialCooldown));
+            yield return null;
+        }
+        
+        abilityIndicator.shieldCooldownImage.fillAmount = 1f;
+    }
+
+    public void OnShieldBreak(BeyMovement beyMovement)
+    {
+        foreach (var ability in abilityIndicators)
+        {
+            if (beyMovement.name == ability.playerName)
+            {
+                StartCoroutine(ShieldBreakShake(ability));
+            }
+        }
+    }
+
+    IEnumerator ShieldBreakShake(AbilityIndicator abilityIndicator)
+    {
+        RectTransform shieldBarRect = abilityIndicator.shieldBarSlider.GetComponent<RectTransform>();
+        Vector3 originalPos = shieldBarRect.localPosition;
+        float elapsedTime = 0f;
+
+        while (elapsedTime < shieldBreakShakeDuration)
+        {
+            elapsedTime += Time.deltaTime;
+            float shake = Mathf.Sin(elapsedTime * Mathf.PI / shieldBreakShakeDuration) * shieldBreakShakeMagnitude;
+            shieldBarRect.localPosition = originalPos + new Vector3(shake, 0, 0);
+            yield return null;
+        }
+
+        shieldBarRect.localPosition = originalPos;
+    }
+}

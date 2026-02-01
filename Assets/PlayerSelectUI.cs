@@ -1,0 +1,1403 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using SmallHedge.SoundManager;
+using UnityEngine.PlayerLoop;
+using UnityEngine.UI;
+
+public class PlayerSelectUI : MonoBehaviour
+{
+    #region Selection Option Class
+    [System.Serializable]
+    public class SelectionOption
+    {
+        public bool enabled = true;
+        public string optionName = "Option";
+        public GameObject uiRow;
+        public TextMeshProUGUI optionText;
+        public OptionType type;
+        
+        public enum OptionType { Crown, Link, Driver, Bling, Finish }
+    }
+    #endregion
+
+    #region Serialized Fields
+    [Header("UI Elements")]
+    [SerializeField] private GameObject playerSelectUI;
+    [SerializeField] private TextMeshProUGUI pointsText;
+    [SerializeField] private TextMeshProUGUI coinsText;
+    [SerializeField] private List<SelectionOption> availableOptions = new List<SelectionOption>();
+    [SerializeField] private GameObject playerJoin;
+
+    [Header("Info Display")]
+    [SerializeField] private GameObject Popup;
+    [SerializeField] private TextMeshProUGUI popupInfoText;
+    
+    [Header("Parts Info Texts")]
+    [SerializeField] private TextMeshProUGUI crownInfoText;
+    [SerializeField] private TextMeshProUGUI linkInfoText;
+    [SerializeField] private TextMeshProUGUI driverInfoText;
+    [SerializeField] private TextMeshProUGUI blingInfoText;
+    [SerializeField] private TextMeshProUGUI finalInfoText;
+    
+    [Header("Error Indicators")]
+    [SerializeField] private GameObject errorCrown;
+    [SerializeField] private GameObject errorLink;
+    [SerializeField] private GameObject errorDriver;
+    [SerializeField] private GameObject errorBling;
+    
+    [Header("Cost Display")]
+    [SerializeField] private TextMeshProUGUI totalCostText;
+
+
+    [Header("Bey Parts")]
+    [SerializeField] private List<Crown> crown = new();
+    [SerializeField] private List<Link> link = new();
+    [SerializeField] private List<Driver> driver = new();
+    [SerializeField] private List<Bling> bling = new();
+    [SerializeField] private GameObject beyHolder;
+    [SerializeField] private BeyMovement mainBey;
+
+    [Header("Current Selection (read-only)")]
+    [SerializeField] private GameObject beyCrown;
+    [SerializeField] private GameObject beyLink;
+    [SerializeField] private GameObject beyDriver;
+    [SerializeField] private GameObject beyBling;
+    [SerializeField] private GameObject beySticker;
+    [SerializeField] private GameObject readyIndicator;
+    
+    [Header("Stats Display")]
+    [SerializeField] private TextMeshProUGUI weightTotalText;
+    [SerializeField] private TextMeshProUGUI spinTotalText;
+    [SerializeField] private TextMeshProUGUI resistanceTotalText;
+    [SerializeField] private Slider weightSlider;
+    [SerializeField] private Slider spinSlider;
+    [SerializeField] private Slider resistanceSlider;
+    [SerializeField] private TextMeshProUGUI beyNameText;
+    
+    #endregion
+
+    #region Constants
+    private const float INPUT_DEADZONE = 0.5f;
+    private const float SHAKE_DURATION = 0.1f;
+    private const float SHAKE_MAGNITUDE = 0.5f;
+    #endregion
+
+    #region Private Fields
+    private int row = 0;
+    private int col = 0;
+    private int totalCost = 0;
+    private bool axisInUse = false;
+    private bool isReady = false;
+    private bool isInGame = false;
+    private bool isInitialBey = true;
+    private string lastFinalInfoText = "";
+    
+    private Dictionary<int, int> selectedColsPerRow = new Dictionary<int, int>();
+    private Dictionary<SelectionOption.OptionType, int> optionTypeToIndex = new Dictionary<SelectionOption.OptionType, int>();
+    
+    private Coroutine shakeCoroutine;
+    private Coroutine scaleCoroutine;
+    private Coroutine disassembleCoroutine;
+
+    // Fields for animating score and coins
+    private int displayedPoints = 0;
+    private int displayedCoins = 0;
+    private Coroutine pointsAnimCoroutine;
+    private Coroutine coinsAnimCoroutine;
+    #endregion
+
+    #region Public Properties
+    public bool isLinked = false;
+    public bool isAI = false;
+    public bool IsReady() => isReady;
+
+    bool isInitialized = false;
+    public BeyMovement GetMainBey() => mainBey;
+    #endregion
+
+    #region Unity Lifecycle
+    void Start()
+    {
+        Initialize();
+    }
+
+    public void Initialize()
+    {
+        if(isInitialized) return;
+        isInitialized = true;
+
+        // Initialize selectedColsPerRow with defaults
+        for (int i = 0; i < availableOptions.Count; i++)
+        {
+            selectedColsPerRow[i] = 0;
+        }
+        RemoveAllParts(beyCrown.transform);
+        RemoveAllParts(beyLink.transform);
+        RemoveAllParts(beyDriver.transform);
+        RemoveAllParts(beyBling.transform);
+
+        BuildOptionTypeCache();
+        AttachUIToRow(row);
+        GetNewParts();
+
+        ApplyRandomSelection();
+        UpdateScore();
+        UpdateCoins();
+    }
+
+    void OnEnable()
+    {
+        if (playerJoin != null)
+            playerJoin.SetActive(false);
+    }
+
+    void OnDisable()
+    {
+        if (playerJoin != null)
+            playerJoin.SetActive(true);
+    }
+    #endregion
+
+    #region Initialization
+    // Build a cache mapping OptionType to its index in availableOptions for O(1) lookup
+    private void BuildOptionTypeCache()
+    {
+        optionTypeToIndex.Clear();
+        for (int i = 0; i < availableOptions.Count; i++)
+        {
+            if (!optionTypeToIndex.ContainsKey(availableOptions[i].type))
+            {
+                optionTypeToIndex[availableOptions[i].type] = i;
+            }
+        }
+    }
+
+    // Get enabled options only
+    private List<SelectionOption> GetEnabledOptions()
+    {
+        var enabled = new List<SelectionOption>();
+        foreach (var opt in availableOptions)
+        {
+            if (opt.enabled)
+                enabled.Add(opt);
+        }
+        return enabled;
+    }
+    #endregion
+
+    #region Score and Coins Management
+    public void UpdateScore()
+    {
+        if (mainBey == null) return;
+        
+        int targetPoints = mainBey.getPoints;
+        if (targetPoints == displayedPoints) return;
+        
+        if (pointsAnimCoroutine != null)
+            StopCoroutine(pointsAnimCoroutine);
+        
+        pointsAnimCoroutine = StartCoroutine(AnimateValue(
+            displayedPoints,
+            targetPoints,
+            0.5f,
+            (value) => {
+                displayedPoints = value;
+                if (pointsText != null) {
+                    pointsText.text = value.ToString();
+                    ShakeText(pointsText);
+                }
+            }
+        ));
+    }
+
+    public void UpdateCoins()
+    {
+        if (mainBey == null) return;
+        
+        int targetCoins = mainBey.getCoins;
+        if (targetCoins == displayedCoins) return;
+        
+        if (coinsAnimCoroutine != null)
+            StopCoroutine(coinsAnimCoroutine);
+        
+        coinsAnimCoroutine = StartCoroutine(AnimateValue(
+            displayedCoins,
+            targetCoins,
+            0.5f,
+            (value) => {
+                displayedCoins = value;
+                if (coinsText != null) {
+                    coinsText.text = value.ToString();
+                    ShakeText(coinsText);
+                }
+            }
+        ));
+    }
+
+    private IEnumerator AnimateValue(int startValue, int endValue, float duration, System.Action<int> onUpdate)
+    {
+        float elapsed = 0f;
+        int difference = endValue - startValue;
+        int lastDisplayedValue = startValue;
+        
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
+            
+            int currentValue = startValue + Mathf.RoundToInt(difference * smoothT);
+            
+            // Only call onUpdate when value actually changes
+            if (currentValue != lastDisplayedValue)
+            {
+                onUpdate(currentValue);
+                lastDisplayedValue = currentValue;
+                
+                // Decreasing interval: faster updates at start, slower at end
+                float intervalT = 1f - t; // Inverted so it decreases over time
+                float interval = Mathf.Max(0.01f, intervalT * 0.05f); // Decreases from 0.05 to 0.01
+                yield return new WaitForSeconds(interval);
+            }
+            else
+            {
+                yield return null;
+            }
+        }
+        
+        onUpdate(endValue);
+    }
+
+    private void ShakeText(TextMeshProUGUI textElement)
+    {
+        if (textElement == null) return;
+        
+        // Random small offset for shake effect
+        Vector3 originalPosition = textElement.transform.localPosition;
+        float shakeAmount = 2f;
+        
+        textElement.transform.localPosition = originalPosition + new Vector3(
+            Random.Range(-shakeAmount, shakeAmount),
+            Random.Range(-shakeAmount, shakeAmount),
+            0f
+        );
+        
+        // Return to original position quickly
+        textElement.transform.localPosition = originalPosition;
+    }
+    #endregion
+
+    #region Parts Management
+
+    public void GetNewParts()
+    {
+        var enabledOpts = GetEnabledOptions();
+        row = Mathf.Clamp(row, 0, enabledOpts.Count - 1);
+        col = 0;
+        // Populate parts based on enabled options
+        foreach (var opt in enabledOpts)
+        {
+            switch (opt.type)
+            {
+                case SelectionOption.OptionType.Crown:
+                    crown.AddRange(PartsManager.Instance.GetRandomCrownPossibleParts(5));
+                    SetupParts(crown, beyCrown);
+                    opt.uiRow.SetActive(true);
+                    break;
+                case SelectionOption.OptionType.Link:
+                    link.AddRange(PartsManager.Instance.GetRandomLinkPossibleParts(5));
+                    SetupParts(link, beyLink);
+                    opt.uiRow.SetActive(true);
+                    break;
+                case SelectionOption.OptionType.Driver:
+                    driver.AddRange(PartsManager.Instance.GetRandomDriverPossibleParts(5));
+                    SetupParts(driver, beyDriver);
+                    opt.uiRow.SetActive(true);
+                    break;
+                case SelectionOption.OptionType.Bling:
+                    bling.AddRange(PartsManager.Instance.GetRandomBlingParts(5));
+                    SetupParts(bling, beyBling);
+                    opt.uiRow.SetActive(true);
+                    break;
+            }
+        }
+    }
+
+    private void SetupParts<T>(List<T> parts, GameObject holder) where T : MonoBehaviour
+    {
+        if (parts == null || holder == null) return;
+        foreach (var part in parts)
+        {
+            part.transform.SetParent(holder.transform);
+            part.transform.SetPositionAndRotation(holder.transform.position, holder.transform.rotation);
+            part.transform.localScale = Vector3.one;
+        }
+    }
+
+    private void RemovePartsExceptActive(Transform parent)
+    {
+        foreach (Transform child in parent)
+        {
+            if (!child.gameObject.activeSelf)
+            {
+                Destroy(child.gameObject);
+            }
+        }
+    }
+
+    private void RemoveAllParts(Transform parent)
+    {
+        foreach (Transform child in parent)
+        {
+            Destroy(child.gameObject);
+        }
+    }
+
+    private void ClearPartsExceptActive<Part>(List<Part> parts) where Part : MonoBehaviour
+    {
+        if (parts == null) return;
+        for (int i = parts.Count - 1; i >= 0; i--)
+        {
+            if (parts[i] == null) continue;
+            // Destroy parts that are not the currently active one.
+            if (!parts[i].gameObject.activeSelf)
+            {
+                Destroy(parts[i].gameObject);
+                parts.RemoveAt(i);
+            }
+        }
+    }
+
+    void ApplyRandomSelection()
+    {
+        for (int i = 0; i < selectedColsPerRow.Count; i++)
+        {
+            int rowLen = GetRowLength(i);
+            selectedColsPerRow[i] = rowLen > 0 ? Random.Range(0, rowLen) : 0;
+        }
+        ApplySelection(false);
+    }
+
+    public void CalculateUI()
+    {
+        var enabledOpts = GetEnabledOptions();
+        int enabledCount = enabledOpts.Count;
+
+        float currentWeight = GetCurrentPartWeight();
+        float currentSpin = GetCurrentPartSpin();
+        float currentResistance = GetCurrentPartResistance();
+        int currentCost = 0;
+        int totalCost = 0;
+
+        float otherWeight = 0f;
+        float otherSpin = 0f;
+        float otherResistance = 0f;
+        int otherCost = 0;
+
+        for (int i = 0; i < enabledCount; i++)
+        {
+            // avoid ContainsKey allocation by using TryGetValue
+            selectedColsPerRow.TryGetValue(i, out int selCol);
+            int rowLen = GetRowLength(i);
+            if (rowLen <= 0) continue;
+            selCol = Mathf.Clamp(selCol, 0, rowLen - 1);
+
+            if (i == row)
+            {
+                // current row cost will be used for the +/- display
+                currentCost += GetPartCostAt(i, selCol);
+                continue;
+            }
+
+            otherWeight += GetPartWeightAt(i, selCol);
+            otherSpin += GetPartSpinAt(i, selCol);
+            otherResistance += GetPartResistanceAt(i, selCol);
+            otherCost += GetPartCostAt(i, selCol);
+        }
+
+        float totalWeight = otherWeight + currentWeight;
+        float totalSpin = otherSpin + currentSpin;
+        float totalResistance = otherResistance + currentResistance;
+        totalCost = otherCost + currentCost;
+
+        weightSlider.value = totalWeight;
+        spinSlider.value = totalSpin;
+        resistanceSlider.value = totalResistance;
+        
+        totalCostText.text = $"₱{totalCost:0.##}";
+        this.totalCost = totalCost;
+    }
+
+    // helper: cost for a part at an option index / column
+    int GetPartCostAt(int optionIndex, int col)
+    {
+        if (optionIndex < 0 || optionIndex >= availableOptions.Count) return 0;
+        var opt = availableOptions[optionIndex];
+
+        return opt.type switch
+        {
+            SelectionOption.OptionType.Driver => driver != null && col >= 0 && col < driver.Count ? driver[col].GetCost() : 0,
+            SelectionOption.OptionType.Link => link != null && col >= 0 && col < link.Count ? link[col].GetCost() : 0,
+            SelectionOption.OptionType.Crown => crown != null && col >= 0 && col < crown.Count ? crown[col].GetCost() : 0,
+            SelectionOption.OptionType.Bling => bling != null && col >= 0 && col < bling.Count ? bling[col].GetCost() : 0,
+            // If other parts have cost in your project, add cases here (e.g. Crown, Link, Driver).
+            _ => 0,
+        };
+    }
+
+    float GetPartWeightAt(int optionIndex, int col)
+    {
+        if (optionIndex < 0 || optionIndex >= availableOptions.Count) return 0f;
+        var opt = availableOptions[optionIndex];
+
+        switch (opt.type)
+        {
+            case SelectionOption.OptionType.Crown:
+                return crown != null && col >= 0 && col < crown.Count ? crown[col].GetWeight() : 0f;
+            case SelectionOption.OptionType.Link:
+                return link != null && col >= 0 && col < link.Count ? link[col].GetWeight() : 0f;
+            case SelectionOption.OptionType.Driver:
+                return driver != null && col >= 0 && col < driver.Count ? driver[col].GetWeight() : 0f;
+            case SelectionOption.OptionType.Bling:
+                return 0f;
+            default: return 0f;
+        }
+    }
+
+    float GetPartSpinAt(int optionIndex, int col)
+    {
+        if (optionIndex < 0 || optionIndex >= availableOptions.Count) return 0f;
+        var opt = availableOptions[optionIndex];
+
+        switch (opt.type)
+        {
+            case SelectionOption.OptionType.Crown:
+                return crown != null && col >= 0 && col < crown.Count ? crown[col].GetSpin() : 0f;
+            case SelectionOption.OptionType.Link:
+                return link != null && col >= 0 && col < link.Count ? link[col].GetSpin() : 0f;
+            case SelectionOption.OptionType.Driver:
+                return driver != null && col >= 0 && col < driver.Count ? driver[col].GetSpin() : 0f;
+            case SelectionOption.OptionType.Bling:
+                return 0f;
+            default: return 0f;
+        }
+    }
+
+    float GetPartResistanceAt(int optionIndex, int col)
+    {
+        if (optionIndex < 0 || optionIndex >= availableOptions.Count) return 0f;
+        var opt = availableOptions[optionIndex];
+
+        switch (opt.type)
+        {
+            case SelectionOption.OptionType.Crown:
+                return crown != null && col >= 0 && col < crown.Count ? crown[col].GetResistance() : 0f;
+            case SelectionOption.OptionType.Link:
+                return link != null && col >= 0 && col < link.Count ? link[col].GetResistance() : 0f;
+            case SelectionOption.OptionType.Driver:
+                return driver != null && col >= 0 && col < driver.Count ? driver[col].GetResistance() : 0f;
+            case SelectionOption.OptionType.Bling:
+                return 0f;
+            default: return 0f;
+        }
+    }
+
+    public float GetCurrentPartWeight()
+    {
+        var enabledOpts = GetEnabledOptions();
+        if (row < 0 || row >= enabledOpts.Count) return 0f;
+        return GetPartWeightAt(row, col);
+    }
+
+    public float GetCurrentPartSpin()
+    {
+        var enabledOpts = GetEnabledOptions();
+        if (row < 0 || row >= enabledOpts.Count) return 0f;
+        return GetPartSpinAt(row, col);
+    }
+
+    public float GetCurrentPartResistance()
+    {
+        var enabledOpts = GetEnabledOptions();
+        if (row < 0 || row >= enabledOpts.Count) return 0f;
+        return GetPartResistanceAt(row, col);
+    }
+    #endregion
+
+    #region Input Handling
+    public void OnMove(InputValue input)
+    {
+        if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
+        if (isInGame) return;
+        Vector2 v = input.Get<Vector2>();
+
+        bool significant = Mathf.Abs(v.x) > INPUT_DEADZONE || Mathf.Abs(v.y) > INPUT_DEADZONE;
+        if (!significant)
+        {
+            axisInUse = false;
+            return;
+        }
+
+        if (axisInUse) return;
+        axisInUse = true;
+
+        MoveCursor(v);
+    }
+
+    private void MoveCursor(Vector2 v)
+    {
+        if (isInGame || isReady) return;
+        if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
+
+        var enabledOpts = GetEnabledOptions();
+        int optCount = enabledOpts.Count;
+
+        if (Mathf.Abs(v.y) > Mathf.Abs(v.x))
+        {
+            // Vertical: change row
+            int newRow = Mod(row - Mathf.RoundToInt(v.y), optCount);
+
+            if (newRow != row)
+            {
+                row = newRow;
+                AttachUIToRow(row);
+
+                int saved = selectedColsPerRow.ContainsKey(row) ? selectedColsPerRow[row] : 0;
+                col = Mathf.Clamp(saved, 0, Mathf.Max(0, GetRowLength(row) - 1));
+                ApplySelection();
+                // if row is the last one
+                if(row == optCount - 1)
+                {
+                    PlayDisassembleAnimation();
+                }
+            }
+        }
+        else
+        {
+            // Horizontal: change column
+            int length = Mathf.Max(1, GetRowLength(row));
+            col = Mod(col + Mathf.RoundToInt(v.x), length);
+            selectedColsPerRow[row] = col;
+            ApplySelection();
+        }
+        SoundManager.PlaySound(SoundType.UIMove, null, 0.5f);
+    }
+
+    public void setReady(bool ready)
+    {
+        isReady = ready;
+        readyIndicator.SetActive(ready);
+    }
+
+    public void OnSelect(InputValue input)
+    {
+        if (isInGame || isReady) return;
+        if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
+
+        var enabledOpts = GetEnabledOptions();
+
+        if (row >= enabledOpts.Count - 1)
+        {
+            if(errorBling.activeSelf || errorCrown.activeSelf || errorLink.activeSelf || errorDriver.activeSelf)
+            {
+                SoundManager.PlaySound(SoundType.UIError, null, 0.7f);
+                return;
+            }
+            if(totalCost <= 0)
+            {
+                // means it is already bought
+            }
+            else if (mainBey != null && mainBey.getCoins >= totalCost)
+            {
+                mainBey.DeductCoins(totalCost);
+                // set all the selected parts as bought dynamically
+                Crown selectedCrown = GetSelectedPart(SelectionOption.OptionType.Crown, crown);
+                Link selectedLink = GetSelectedPart(SelectionOption.OptionType.Link, link);
+                Driver selectedDriver = GetSelectedPart(SelectionOption.OptionType.Driver, driver);
+                Bling selectedBling = GetSelectedPart(SelectionOption.OptionType.Bling, bling);
+                if (selectedCrown != null) selectedCrown.SetBought(true);
+                if (selectedLink != null) selectedLink.SetBought(true);
+                if (selectedDriver != null) selectedDriver.SetBought(true);
+                if (selectedBling != null) selectedBling.SetBought(true);
+                
+                UpdateCoins();
+                ToastManager.ShowToast(beyNameText.text + " purchased!", ToastType.Success, 3f, ToastPosition.TopLeft);
+            }
+            else if(mainBey != null && mainBey.getCoins < totalCost)
+            {
+                SoundManager.PlaySound(SoundType.UIError, null, 0.7f);
+                UpdateFinalInfoText("not enough coins!");
+                return;
+            }
+            // Last option selected
+            isReady = true;
+            ToastManager.ShowToast(beyNameText.text + " is ready", ToastType.Info, 3f, ToastPosition.TopLeft);
+            GameManager.Instance.CheckAllReady();
+            readyIndicator.SetActive(true);
+            SoundManager.PlaySound(SoundType.UIReady, null, 0.5f);
+        }
+        else
+        {
+            // Move to next row
+            row = Mod(row + 1, enabledOpts.Count);
+            AttachUIToRow(row);
+
+            int saved = selectedColsPerRow.ContainsKey(row) ? selectedColsPerRow[row] : 0;
+            col = Mathf.Clamp(saved, 0, Mathf.Max(0, GetRowLength(row) - 1));
+            ApplySelection();
+            SoundManager.PlaySound(SoundType.UISelect, null, 1f);
+        }
+    }
+
+    public void OnCancel(InputValue input)
+    {
+        if(!isReady) return;
+        if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
+        SoundManager.PlaySound(SoundType.UICancel, null, 0.7f);
+        ToastManager.ShowToast(beyNameText.text + " canceled", ToastType.Info, 3f, ToastPosition.TopLeft);
+        CalculateUI();
+        ResetDone();
+    }
+
+    public void ResetDone()
+    {
+        UpdateFinalInfoText("ready?");
+        isReady = false;
+        isInGame = false;
+        readyIndicator.SetActive(false);
+    }
+    #endregion
+
+    #region Selection Logic
+    int GetRowLength(int optionIndex)
+    {
+        if (optionIndex < 0 || optionIndex >= availableOptions.Count) return 0;
+        var opt = availableOptions[optionIndex];
+
+        switch (opt.type)
+        {
+            case SelectionOption.OptionType.Crown: return crown != null ? crown.Count : 0;
+            case SelectionOption.OptionType.Link: return link != null ? link.Count : 0;
+            case SelectionOption.OptionType.Driver: return driver != null ? driver.Count : 0;
+            case SelectionOption.OptionType.Bling: return bling != null ? bling.Count : 0;
+            default: return 0;
+        }
+    }
+    void CheckForBrokenParts()
+    {
+        UpdateFinalInfoText(errorCrown.activeSelf || errorLink.activeSelf || errorDriver.activeSelf || errorBling.activeSelf ? "part broken!" : "ready?");
+    }
+    void ApplySelection(bool useRow = true)
+    {
+        var enabledOpts = GetEnabledOptions();
+
+        for (int i = 0; i < enabledOpts.Count; i++)
+        {
+            float scale = (i == row) ? 1.1f : 1.0f;
+            enabledOpts[i].uiRow.transform.localScale = Vector3.one * scale;
+
+            if (useRow && i != row) continue;
+
+            var opt = enabledOpts[i];
+            int selCol = selectedColsPerRow.ContainsKey(i) ? selectedColsPerRow[i] : 0;
+            selCol = Mathf.Clamp(selCol, 0, Mathf.Max(0, GetRowLength(i) - 1));
+            switch (opt.type)
+            {
+                case SelectionOption.OptionType.Crown:
+                    if (crown != null && crown.Count > 0)
+                    {
+                        foreach (var part in crown) 
+                        {
+                            part.gameObject.SetActive(false);
+                        }
+                        crown[selCol].gameObject.SetActive(true);
+                        ShakeSelected(crown[selCol].transform);
+                        DisplayCrownInfo(crown[selCol]);
+                    }
+                    break;
+                case SelectionOption.OptionType.Link:
+                    if (link != null && link.Count > 0)
+                    {
+                        foreach (var part in link) 
+                        {
+                            part.gameObject.SetActive(false);
+                        }
+                        link[selCol].gameObject.SetActive(true);
+                        ShakeSelected(link[selCol].transform);
+                        DisplayLinkInfo(link[selCol]);
+                    }
+                    break;
+                case SelectionOption.OptionType.Driver:
+                    if (driver != null && driver.Count > 0)
+                    {
+                        foreach (var part in driver) 
+                        {
+                            part.gameObject.SetActive(false);
+                        }
+                        driver[selCol].gameObject.SetActive(true);
+                        ShakeSelected(driver[selCol].transform);
+                        DisplayDriverInfo(driver[selCol]);
+                    }
+                    break;
+                case SelectionOption.OptionType.Bling:
+                    if (bling != null && bling.Count > 0)
+                    {
+                        foreach (var part in bling) 
+                        {
+                            part.gameObject.SetActive(false);
+                        }
+                        bling[selCol].gameObject.SetActive(true);
+                        ShakeSelected(bling[selCol].transform);
+                        DisplayBlingInfo(bling[selCol]);
+                    }
+                    break;
+                case SelectionOption.OptionType.Finish:
+                    // No part to apply
+                    HidePartInfo();
+                    break;
+            }
+        }
+        
+        ShakeSelected(playerSelectUI.transform);
+        CheckForBrokenParts();
+        CalculateUI();
+        UpdateBeyName();
+    }
+    void UpdateBeyName()
+    {
+        if (beyNameText != null && isInitialBey)
+            beyNameText.text = GenerateRandomBeyName();
+    }
+
+    void AttachUIToRow(int optionIndex)
+    {
+        var enabledOpts = GetEnabledOptions();
+        if (optionIndex < 0 || optionIndex >= enabledOpts.Count) return;
+        
+        var opt = enabledOpts[optionIndex];
+        if (playerSelectUI != null && opt.uiRow != null)
+            playerSelectUI.transform.SetParent(opt.uiRow.transform, false);
+    }
+    void ShakeSelected(Transform t)
+    {
+        if (t == null || shakeCoroutine != null) return;
+        if (this.isActiveAndEnabled)
+            shakeCoroutine = StartCoroutine(ShakeTransform(t, SHAKE_DURATION, SHAKE_MAGNITUDE));
+    }
+
+    IEnumerator ShakeTransform(Transform target, float duration, float magnitude)
+    {
+        Vector3 original = target.localPosition;
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            float x = (Random.value * 2f - 1f) * magnitude;
+            float y = (Random.value * 2f - 1f) * magnitude;
+            target.localPosition = original + new Vector3(x, y, 0f);
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+        target.localPosition = original;
+        shakeCoroutine = null;
+    }
+
+    public void PlayDisassembleAnimation()
+    {
+        if (disassembleCoroutine != null)
+            return;
+        disassembleCoroutine = StartCoroutine(DisassembleAndReassemble());
+    }
+
+    IEnumerator DisassembleAndReassemble()
+    {
+        // Store original positions
+        Vector3 crownOriginal = beyCrown.transform.localPosition;
+        Vector3 linkOriginal = beyLink.transform.localPosition;
+        Vector3 driverOriginal = beyDriver.transform.localPosition;
+        
+        // Disassemble settings
+        float disassembleDistance = 2f;
+        float disassembleDuration = 0.5f;
+        float waitDuration = 2f;
+        float reassembleDuration = 0.5f;
+        
+        // Disassemble - move parts apart
+        float elapsed = 0f;
+        while (elapsed < disassembleDuration)
+        {
+            float t = elapsed / disassembleDuration;
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
+            
+            beyCrown.transform.localPosition = Vector3.Lerp(crownOriginal, crownOriginal + Vector3.up * disassembleDistance, smoothT);
+            beyDriver.transform.localPosition = Vector3.Lerp(driverOriginal, driverOriginal + Vector3.down * disassembleDistance, smoothT);
+            // beyLink stays at linkOriginal (no movement)
+            
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+        
+        // Ensure final positions are exact
+        beyCrown.transform.localPosition = crownOriginal + Vector3.up * disassembleDistance;
+        beyDriver.transform.localPosition = driverOriginal + Vector3.down * disassembleDistance;
+        
+        // Wait before reassembling (can be interrupted by player ready)
+        float waitElapsed = 0f;
+        while (waitElapsed < waitDuration)
+        {
+            if (isReady)
+            {
+                // Player is ready, reduce wait time to almost instant
+                reassembleDuration = 0.2f;
+                break;
+            }
+            waitElapsed += Time.deltaTime;
+            yield return null;
+        }
+        
+        // Reassemble - move parts back
+        elapsed = 0f;
+        Vector3 crownCurrent = beyCrown.transform.localPosition;
+        Vector3 driverCurrent = beyDriver.transform.localPosition;
+        
+        while (elapsed < reassembleDuration)
+        {
+            float t = elapsed / reassembleDuration;
+            float smoothT = Mathf.SmoothStep(0f, 1f, t);
+            
+            beyCrown.transform.localPosition = Vector3.Lerp(crownCurrent, crownOriginal, smoothT);
+            beyDriver.transform.localPosition = Vector3.Lerp(driverCurrent, driverOriginal, smoothT);
+            
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+        
+        // Ensure final positions are exact
+        beyCrown.transform.localPosition = crownOriginal;
+        beyDriver.transform.localPosition = driverOriginal;
+        
+        disassembleCoroutine = null;
+    }
+
+    int Mod(int a, int m)
+    {
+        if (m <= 0) return 0;
+        int r = a % m;
+        return r < 0 ? r + m : r;
+    }
+
+    public void InitializeBuild(bool isFast = false)
+    {
+        if (isAI || isFast)
+        {
+            // Find best parts for each enabled option
+            var enabledOpts = GetEnabledOptions();
+            for (int i = 0; i < enabledOpts.Count; i++)
+            {
+                int bestIdx = FindBestPart(i);
+                selectedColsPerRow[i] = bestIdx;
+            }
+            row = GetEnabledOptions().Count - 1;
+            ApplySelection(true);
+        }
+        TransferBuild(mainBey);
+    }
+
+    private int FindBestPart(int optionIndex)
+    {
+        if (optionIndex < 0 || optionIndex >= availableOptions.Count) return 0;
+        var opt = availableOptions[optionIndex];
+
+        int bestIdx = 0;
+        float bestScore = float.MinValue;
+
+        switch (opt.type)
+        {
+            case SelectionOption.OptionType.Crown:
+                if (crown != null && crown.Count > 0)
+                {
+                    for (int i = 0; i < crown.Count; i++)
+                    {
+                        float score = (crown[i].GetWeight() * 0.4f) + (crown[i].GetSpin() * 0.4f) + (crown[i].GetResistance() * 0.2f);
+                        if (score > bestScore) { bestScore = score; bestIdx = i; }
+                    }
+                }
+                break;
+            case SelectionOption.OptionType.Link:
+                if (link != null && link.Count > 0)
+                {
+                    for (int i = 0; i < link.Count; i++)
+                    {
+                        float score = (link[i].GetWeight() * 0.3f) + (link[i].GetSpin() * 0.5f) + (link[i].GetResistance() * 0.2f);
+                        if (score > bestScore) { bestScore = score; bestIdx = i; }
+                    }
+                }
+                break;
+            case SelectionOption.OptionType.Driver:
+                if (driver != null && driver.Count > 0)
+                {
+                    for (int i = 0; i < driver.Count; i++)
+                    {
+                        float score = (driver[i].GetWeight() * 0.2f) + (driver[i].GetSpin() * 0.3f) + (driver[i].GetResistance() * 0.5f);
+                        if (score > bestScore) { bestScore = score; bestIdx = i; }
+                    }
+                }
+                break;
+        }
+
+        return bestIdx;
+    }
+
+    public void TransferBuild(BeyMovement selectedBey)
+    {
+        if (isInGame) return;
+        isInGame = true;
+        beyHolder.transform.GetChild(0).SetParent(null, true);
+        selectedBey.transform.localScale = Vector3.one;
+        selectedBey.setBeyName(beyNameText.text);
+        selectedBey.Initialize(GetTotalSpin(), GetTotalWeight(), GetTotalResistance(), beyNameText.text, isAI);
+        
+        // Get selected parts by finding their option indices dynamically
+        Crown selectedCrown = GetSelectedPart(SelectionOption.OptionType.Crown, crown);
+        Link selectedLink = GetSelectedPart(SelectionOption.OptionType.Link, link);
+        Driver selectedDriver = GetSelectedPart(SelectionOption.OptionType.Driver, driver);
+        
+        selectedBey.SetComponent(selectedCrown, selectedLink, selectedDriver);
+        isInitialBey = false;
+    }
+
+    private T GetSelectedPart<T>(SelectionOption.OptionType optionType, List<T> partsList) where T : MonoBehaviour
+    {
+        if (partsList == null || partsList.Count == 0 ) return null;
+        
+        // Use cached mapping for O(1) lookup
+        if (!optionTypeToIndex.TryGetValue(optionType, out int optionIndex))
+        {
+            Debug.LogWarning($"Option type {optionType} not found in cache.");
+            return null;
+        }
+        
+        if (!selectedColsPerRow.TryGetValue(optionIndex, out int colIndex))
+        {
+            Debug.LogWarning($"No selected column for option index {optionIndex}.");
+            return null;
+        }
+            
+        colIndex = Mathf.Clamp(colIndex, 0, partsList.Count - 1);
+        return partsList[colIndex];
+    }
+
+    public void ResetGame()
+    {
+        ResetDone();
+        mainBey.SetState(BeyState.Offline);
+        mainBey.ResetBlade();
+        mainBey.transform.SetParent(beyHolder.transform, false);
+        // reset rotation
+        mainBey.transform.localRotation = Quaternion.identity;
+        mainBey.transform.localPosition = Vector3.zero;
+        mainBey.transform.localScale = Vector3.one;
+        // remove all the parts except the active one
+        RemovePartsExceptActive(beyCrown.transform);
+        RemovePartsExceptActive(beyLink.transform);
+        RemovePartsExceptActive(beyDriver.transform);
+        RemovePartsExceptActive(beyBling.transform);
+
+        ClearPartsExceptActive(crown);
+        ClearPartsExceptActive(link);
+        ClearPartsExceptActive(driver);
+        ClearPartsExceptActive(bling);
+        for (int i = 0; i < availableOptions.Count; i++)
+        {
+            selectedColsPerRow[i] = 0;
+        }
+        GetNewParts();
+        ApplySelection(false);
+
+        OpenBlingShop();
+        
+        UpdateScore();
+        UpdateCoins();
+        SoundManager.PlaySound(SoundType.UIShopStart, null, 0.7f);
+    }
+
+    void OpenNormalShop()
+    {
+        foreach (var opt in availableOptions)
+        {
+            if(opt.type == SelectionOption.OptionType.Finish) continue;
+            if(opt.type == SelectionOption.OptionType.Bling) {
+                opt.uiRow.SetActive(false);
+                opt.enabled = false;
+                continue;
+            }
+            opt.uiRow.SetActive(true);
+            opt.enabled = true;
+        }
+    }
+
+    void OpenBlingShop()
+    {
+        Crown selectedCrown = GetSelectedPart(SelectionOption.OptionType.Crown, crown);
+        if (selectedCrown != null && selectedCrown.IsBroken)
+        {
+            EnableOption(SelectionOption.OptionType.Crown);
+            return;
+        }
+        
+        Link selectedLink = GetSelectedPart(SelectionOption.OptionType.Link, link);
+        if (selectedLink != null && selectedLink.IsBroken)
+        {
+            EnableOption(SelectionOption.OptionType.Link);
+            return;
+        }
+        
+        Driver selectedDriver = GetSelectedPart(SelectionOption.OptionType.Driver, driver);
+        if (selectedDriver != null && selectedDriver.IsBroken)
+        {
+            EnableOption(SelectionOption.OptionType.Driver);
+            return;
+        }
+        EnableOption(SelectionOption.OptionType.Bling);
+    }
+
+    float GetTotalSpin()
+    {
+        float total = 0f;
+        var enabledOpts = GetEnabledOptions();
+        for (int i = 0; i < enabledOpts.Count; i++)
+        {
+            int selCol = selectedColsPerRow.ContainsKey(i) ? selectedColsPerRow[i] : 0;
+            int rowLen = GetRowLength(i);
+            if (rowLen <= 0) continue;
+            selCol = Mathf.Clamp(selCol, 0, rowLen - 1);
+            total += GetPartSpinAt(i, selCol);
+        }
+        return total;
+    }
+
+    float GetTotalWeight()
+    {
+        float total = 0f;
+        var enabledOpts = GetEnabledOptions();
+        for (int i = 0; i < enabledOpts.Count; i++)
+        {
+            int selCol = selectedColsPerRow.ContainsKey(i) ? selectedColsPerRow[i] : 0;
+            int rowLen = GetRowLength(i);
+            if (rowLen <= 0) continue;
+            selCol = Mathf.Clamp(selCol, 0, rowLen - 1);
+            total += GetPartWeightAt(i, selCol);
+        }
+        return total;
+    }
+
+    float GetTotalResistance()
+    {
+        float total = 0f;
+        var enabledOpts = GetEnabledOptions();
+        for (int i = 0; i < enabledOpts.Count; i++)
+        {
+            int selCol = selectedColsPerRow.ContainsKey(i) ? selectedColsPerRow[i] : 0;
+            int rowLen = GetRowLength(i);
+            if (rowLen <= 0) continue;
+            selCol = Mathf.Clamp(selCol, 0, rowLen - 1);
+            total += GetPartResistanceAt(i, selCol);
+        }
+        return total;
+    }
+
+    string GenerateRandomBeyName()
+    {
+        const int maxLen = 30;
+        string[] baseNames = {
+            // Goofy alien-style names
+            "Blorb","Glorb","Plumbus","Zlorpian","Squanch","Fleeb","Dingus","Goober",
+            "Blip","Zorp","Glorp","Bleep","Bonk","Zonk","Plop","Schlorp","Gribble",
+            "Wombo","Combo","Doink","Boink","Flurbo","Shleem","Grumbo","Plumbis",
+            "Schloop","Dingle","Blorbo","Glorbo","Zibble","Wubba","Flibber","Gleep"
+        };
+
+        string[] prefixes = {
+            // Goofy prefixes
+            "Plumbo", "Glorby", "Zlorpy", "Schlompy", "Fleeble", "Squanchy",
+            "Blorby", "Gribby", "Wombly", "Doinky", "Flurby", "Shloompy",
+            "Glorpo", "Blippy", "Zorpo", "Schlorpy", "Goopy", "Bloopy"
+        };
+
+        string[] suffixes = {
+            // Goofy suffixes
+            "dorf", "borp", "gorp", "zorp", "plorp", "blop",
+            "schmorp", "dingle", "wobble", "gobble", "flub", "schlub",
+            "beep", "boop", "inator", "tron", "zoid", "goop"
+        };
+
+        string[] epithets = {
+            "the Tarnished", "of the Erdtree", "of Ranni", "of Radahn",
+            "Echo of Malenia", "of the Golden Order", "the Rune-Bearer", "of the Black Knife",
+            "of Lusat", "of Rennala", "of Miquella", "of Godrick", "of Godfrey",
+            "of Rykard", "of Mohg", "of Blaidd", "of Gideon", "of Melina",  "of Fia",
+            "of Azur", "Starfall", "of Caria", "of the Meteorite", "of the Rain", "of Astel"
+        };
+
+        string[] rareAffixes = { "X", "MK", "Prime" };
+
+        string Titleize(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return s;
+            var words = s.Split(new[] { ' ', '-', '_' }, System.StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < words.Length; i++)
+                if (words[i].Length > 0)
+                    words[i] = char.ToUpperInvariant(words[i][0]) + (words[i].Length > 1 ? words[i].Substring(1).ToLowerInvariant() : "");
+            return string.Join(" ", words);
+        }
+
+        string ToRoman(int num)
+        {
+            if (num <= 0) return "";
+            var romans = new[] { "X","IX","V","IV","I" };
+            var vals = new[] { 10,9,5,4,1 };
+            var res = "";
+            for (int i = 0; i < vals.Length; i++)
+                while (num >= vals[i]) { num -= vals[i]; res += romans[i]; }
+            return res;
+        }
+
+        float p = Random.value;
+        string core = "";
+
+        if (p < 0.15f)
+        {
+            core = baseNames[Random.Range(0, baseNames.Length)];
+        }
+        else if (p < 0.35f)
+        {
+            var sep = Random.value < 0.25f ? "-" : "";
+            core = prefixes[Random.Range(0, prefixes.Length)] + sep + baseNames[Random.Range(0, baseNames.Length)];
+        }
+        else if (p < 0.60f)
+        {
+            var sep = Random.value < 0.35f ? "-" : "";
+            core = baseNames[Random.Range(0, baseNames.Length)] + sep + suffixes[Random.Range(0, suffixes.Length)];
+        }
+        else
+        {
+            if (Random.value < 0.5f)
+                core = prefixes[Random.Range(0, prefixes.Length)] + "-" + baseNames[Random.Range(0, baseNames.Length)];
+            else
+                core = prefixes[Random.Range(0, prefixes.Length)] + baseNames[Random.Range(0, baseNames.Length)];
+            // maybe add short suffix if it fits later
+        }
+
+        // Try to add a short numeric or roman flair if fits
+        if (Random.value < 0.12f)
+        {
+            string roman = ToRoman(Random.Range(2, 8));
+            if ((core + " " + roman).Length <= maxLen)
+                core = core + " " + roman;
+        }
+        else if (Random.value < 0.08f)
+        {
+            string num = "-" + Random.Range(2, 100).ToString();
+            if ((core + num).Length <= maxLen)
+                core = core + num;
+        }
+
+        // Maybe append a rare affix if it fits (prefer short ones)
+        if (Random.value < 0.06f)
+        {
+            string aff = rareAffixes[Random.Range(0, rareAffixes.Length)];
+            string cand = aff == "MK" ? aff + "." + Random.Range(1, 9) + " " + core : (aff == "Prime" ? core + " " + aff : aff + " " + core);
+            if (cand.Length <= maxLen) core = cand;
+        }
+
+        // Try append epithet only if short and fits
+        if (Random.value < 0.15f)
+        {
+            string epi = epithets[Random.Range(0, epithets.Length)];
+            if ((core + " " + epi).Length <= maxLen)
+                core = core + " " + epi;
+        }
+
+        // Final fallback: if still too long, trim safely to maxLen preserving first part
+        if (core.Length > maxLen)
+        {
+            core = core.Substring(0, maxLen).Trim();
+            // remove trailing punctuation or incomplete hyphen
+            core = core.TrimEnd('-', ' ', '_');
+        }
+
+        core = Titleize(core);
+        return core;
+    }
+
+    #endregion
+
+    #region Info Display and Material Description
+    private void UpdateFinalInfoText(string newText)
+    {
+        if (finalInfoText == null || newText == lastFinalInfoText)
+            return;
+        
+        finalInfoText.text = newText;
+        lastFinalInfoText = newText;
+    }
+
+    public void ShowPartInfo(string partName, Part part)
+    {
+        if (Popup == null || popupInfoText == null) return;
+
+        string materialName = part.materialProperties.materialType.ToString();
+        string description = part.GetFormattedMaterialDescription();
+        
+        string infoText = $"<b>{partName}</b> ({materialName})\n\n" +
+                         $"{description}\n\n";
+
+        popupInfoText.text = infoText;
+        Popup.SetActive(true);
+    }
+
+    public void HidePartInfo()
+    {
+        if (Popup != null)
+            Popup.SetActive(false);
+    }
+
+    public bool DisplayCrownInfo(Crown crown)
+    {
+        if (crown == null) return false;
+        ShowPartInfo($"Crown {crown.materialProperties.materialType}", 
+                     crown);
+        if(crown.IsBroken)
+        {
+            errorCrown.SetActive(true);
+            crownInfoText.text = $"crown (broken)";
+        } else
+        {
+            errorCrown.SetActive(false);
+            crownInfoText.text = $"crown ({crown.materialProperties.materialType})";
+        }
+        return crown.IsBroken;
+    }
+
+    public bool DisplayLinkInfo(Link link)
+    {
+        if (link == null) return false;
+        ShowPartInfo($"Link {link.materialProperties.materialType}", 
+                     link);
+        if(link.IsBroken)
+        {
+            errorLink.SetActive(true);
+            linkInfoText.text = $"link (broken)";
+        } else
+        {
+            errorLink.SetActive(false);
+            linkInfoText.text = $"link ({link.materialProperties.materialType})";
+        }
+        return link.IsBroken;
+    }
+
+    public bool DisplayDriverInfo(Driver driver)
+    {
+        if (driver == null) return false;
+        ShowPartInfo($"Driver {driver.materialProperties.materialType}", 
+                     driver);
+        if(driver.IsBroken)
+        {
+            errorDriver.SetActive(true);
+            driverInfoText.text = $"driver (broken)";
+        } else
+        {
+            errorDriver.SetActive(false);
+            driverInfoText.text = $"driver ({driver.materialProperties.materialType})";
+        }
+        return driver.IsBroken;
+    }
+
+    public bool DisplayBlingInfo(Bling bling)
+    {
+        if (bling == null) return false;
+        ShowPartInfo($"Bling {bling.materialProperties.materialType}", 
+                     bling);
+        if(bling.IsBroken)
+        {
+            errorBling.SetActive(true);
+            blingInfoText.text = $"bling (broken)";
+        } else
+        {
+            errorBling.SetActive(false);
+            blingInfoText.text = $"bling cost: {bling.GetCost()}\nrarity: {bling.rarity}";
+        }
+        return bling.IsBroken;
+    }
+    #endregion
+
+    #region Option Management
+    // NEW: Disable an option by type
+    public void DisableOption(SelectionOption.OptionType type)
+    {
+        foreach (var opt in availableOptions)
+        {
+            if (opt.type == type && opt.enabled)
+            {
+                opt.enabled = false;
+                opt.uiRow.SetActive(false);
+                break;
+            }
+        }
+
+        // Adjust row if it's now out of bounds
+        var enabledOpts = GetEnabledOptions();
+        if (row >= enabledOpts.Count)
+        {
+            row = Mathf.Max(0, enabledOpts.Count - 1);
+            if (enabledOpts.Count > 0)
+                AttachUIToRow(row);
+        }
+    }
+
+    // NEW: Disable option by index in availableOptions
+    public void DisableOptionAt(int index)
+    {
+        if (index >= 0 && index < availableOptions.Count)
+        {
+            availableOptions[index].enabled = false;
+            availableOptions[index].uiRow.SetActive(false);
+            // Adjust row if it's now out of bounds
+            var enabledOpts = GetEnabledOptions();
+            if (row >= enabledOpts.Count)
+            {
+                row = Mathf.Max(0, enabledOpts.Count - 1);
+                if (enabledOpts.Count > 0)
+                    AttachUIToRow(row);
+            }
+        }
+    }
+
+    // NEW: Enable an option by type
+    public void EnableOption(SelectionOption.OptionType type)
+    {
+        foreach (var opt in availableOptions)
+        {
+            if (opt.type == type && !opt.enabled)
+            {
+                opt.enabled = true;
+                opt.uiRow.SetActive(true);
+                break;
+            }
+        }
+    }
+
+    // NEW: Enable option by index in availableOptions
+    public void EnableOptionAt(int index)
+    {
+        if (index >= 0 && index < availableOptions.Count)
+        {
+            availableOptions[index].enabled = true;
+            availableOptions[index].uiRow.SetActive(true);
+        }
+    }
+    #endregion
+
+}

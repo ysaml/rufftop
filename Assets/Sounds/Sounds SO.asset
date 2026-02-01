@@ -1,0 +1,113 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e2db152115b8e9547821b8cfb34df65a, type: 3}
+  m_Name: Sounds SO
+  m_EditorClassIdentifier: 
+  sounds:
+  - name: UIMove
+    volume: 1
+    mixer: {fileID: 5614102433226321006, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: 16ec191fc7a8f934b864b32727d2e3fd, type: 3}
+    - {fileID: 8300000, guid: 686cbcf7b4880f94fb41f3333bcc5fe7, type: 3}
+  - name: UISelect
+    volume: 0.7
+    mixer: {fileID: 5614102433226321006, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: 64c0f7a2763fa9745a2b84acd4e5cdc8, type: 3}
+  - name: UICancel
+    volume: 0.7
+    mixer: {fileID: 5614102433226321006, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: 443816ad294ddb240907b807cc1aaba1, type: 3}
+    - {fileID: 8300000, guid: 2a88913db13b28145bcb3b87fd24a53b, type: 3}
+    - {fileID: 8300000, guid: c36209c1b91b23747ace71fb8a38bfe0, type: 3}
+  - name: UIReady
+    volume: 1
+    mixer: {fileID: 5614102433226321006, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: 7e3b9e8889ca5c944815ddd3efced082, type: 3}
+  - name: UIShopStart
+    volume: 1
+    mixer: {fileID: 5614102433226321006, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: af8c845cfef3106449993bc9a3ca79ea, type: 3}
+  - name: UIError
+    volume: 0.7
+    mixer: {fileID: 5614102433226321006, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: b239d3ee6196b3841a8342ec48eb5ad8, type: 3}
+  - name: GameStart
+    volume: 1
+    mixer: {fileID: 8635208441478265878, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: d96dafc84b7b97f49aac7e7ed460106b, type: 3}
+  - name: GameCancel
+    volume: 0.811
+    mixer: {fileID: 5614102433226321006, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: 5bf21792fb11f654987f5ee4edb776eb, type: 3}
+  - name: GameWinner
+    volume: 0.838
+    mixer: {fileID: 5614102433226321006, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: 023152f92f55d1f40883b02df6838809, type: 3}
+  - name: BeyHit
+    volume: 1
+    mixer: {fileID: 8635208441478265878, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: f10fcd07cd3b0ef47a3b464e95cf91b7, type: 3}
+  - name: BeyShield
+    volume: 1
+    mixer: {fileID: 8635208441478265878, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: f46feaee187d96e43ab7562f3bff8a96, type: 3}
+  - name: BeyDash
+    volume: 0.471
+    mixer: {fileID: 8635208441478265878, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: ed6c0ce88bd67254683714c2957d4033, type: 3}
+    - {fileID: 8300000, guid: 76fa1c7bff366fb409846af491f28de8, type: 3}
+  - name: BeyFall
+    volume: 0.608
+    mixer: {fileID: 8635208441478265878, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: 3004ec6dc01a1ff44a7234b761b70077, type: 3}
+    - {fileID: 8300000, guid: bca86220ec3789940b6ad09bae3a97a2, type: 3}
+    - {fileID: 8300000, guid: 50fda778af9c89347bd7625fe458879b, type: 3}
+    - {fileID: 8300000, guid: 8e7ed73d821656744ace3ef856bbb4a2, type: 3}
+  - name: BeyFarDeath
+    volume: 0.689
+    mixer: {fileID: 8635208441478265878, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: e0f3bb563eb9cde4287ad6c0663f5089, type: 3}
+  - name: BeyShieldBreak
+    volume: 1
+    mixer: {fileID: 8635208441478265878, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: 4b5d12a2525f7484996a895d5388b20b, type: 3}
+    - {fileID: 8300000, guid: 24fb7c3f498606445870b2e578762578, type: 3}
+  - name: PlayerJoin
+    volume: 0.7
+    mixer: {fileID: 5614102433226321006, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: a1c0a9ed1268e8c49b47f6b5dd3164d3, type: 3}
+  - name: PlayerLeft
+    volume: 0.7
+    mixer: {fileID: 5614102433226321006, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: 5a377714c85bd06499dca8ff8985d5cc, type: 3}
+  - name: GameStartCountdown
+    volume: 1
+    mixer: {fileID: 5614102433226321006, guid: f0e1abd31ae7b264b9fc8269d92965d6, type: 2}
+    sounds:
+    - {fileID: 8300000, guid: 001c7ead22eaf5c4bb79b648772e4a11, type: 3}

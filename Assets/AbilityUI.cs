@@ -81,6 +81,7 @@ public class AbilityUI : MonoBehaviour
         }
     }
 
+//  TODO: use listener to update positions and remove listener when not needed ???
     void UpdateIndicatorPositions()
     {
 
@@ -92,7 +93,7 @@ public class AbilityUI : MonoBehaviour
             // Find the corresponding BeyMovement
             BeyMovement beyMovement = GetBeyMovement(abilityIndicator.playerName);
 
-            if (beyMovement == null || canvas == null || beyMovement.CurrentState != BeyState.Spinning)
+            if (beyMovement.CurrentState != BeyState.Spinning && !beyMovement.IsMaxSpinReached)
             {
                 abilityIndicator.abilityIndicatorObject.SetActive(false);
                 continue;

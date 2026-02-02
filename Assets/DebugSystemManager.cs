@@ -171,8 +171,10 @@ public class DebugSystemManager : MonoBehaviour
                     if (player != null && !player.IsReady())
                     {
                         // Try to force ready state - may need to adjust based on your PlayerSelectUI implementation
+                        // TODO : fix , not working movement
                         player.Initialize();
                         player.InitializeBuild(true); // Fast build 
+                        player.GetMainBey().StartSpinGradual(3f);
                     }
                 }
                 

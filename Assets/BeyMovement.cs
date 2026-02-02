@@ -152,7 +152,6 @@ public class BeyMovement : MonoBehaviour
 
         // start with NO initial spin by default
         currentSpin = 0f;
-        startVisualSpin = visualSpin;
         dashCooldown = initialDashCooldown;
         shieldCooldown = initialShieldCooldown;
         dashEffect.Stop();
@@ -212,6 +211,7 @@ public class BeyMovement : MonoBehaviour
 
     public void Initialize(float spin, float weight, float resistance, string beyName, bool isAI = false)
     {
+        Debug.Log("Initial Spin: " + spin + ", Weight: " + weight + ", Resistance: " + resistance + ", BeyName: " + beyName + ", isAI: " + isAI);
         initialSpin = spin;
         this.resistance = resistance;
         this.weight = weight;
@@ -425,22 +425,29 @@ public class BeyMovement : MonoBehaviour
         if (spinUpCoroutine != null) StopCoroutine(spinUpCoroutine);
         spinUpCoroutine = StartCoroutine(SpinUpRoutine(initialSpin, duration));
     }
-
+    public bool IsMaxSpinReached {
+        get; private set;
+    } = false;
     IEnumerator SpinUpRoutine(float targetSpin, float duration)
     {
+        IsMaxSpinReached = false;
         currentSpin = targetSpin;
-        float visualTarget = startVisualSpin;
+        targetSpin *= 50f;
+        float startVisualSpin = 0f;
+        visualSpin = 0f;
 
         float elapsed = 0f;
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
-            float newSpin = Mathf.Lerp(visualSpin, visualTarget, t);
-            visualSpin = newSpin;
+            visualSpin = Mathf.Lerp(startVisualSpin, targetSpin, t);
             yield return null;
         }
+        // Ensure final value is exact
+        visualSpin = targetSpin;
         spinUpCoroutine = null;
+        IsMaxSpinReached = true;
     }
     public void Shield()
     {

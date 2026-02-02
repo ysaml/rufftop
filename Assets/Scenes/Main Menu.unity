@@ -11472,7 +11472,7 @@ MonoBehaviour:
   offset: {x: 0, y: 21, z: -17}
   smoothTime: 1
   targetOffsetXMultiplier: 1
-  targetOffsetYMultiplier: 2
+  targetOffsetYMultiplier: 3
   rotationSmoothSpeed: 0.8
   minZoom: 6
   maxZoom: 25
@@ -11614,7 +11614,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 5de1e162072260e4a971208dad13a3c2, type: 2}
+  - {fileID: 2100000, guid: f32fefac0b442e648a471de60484e290, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -49789,7 +49789,7 @@ MonoBehaviour:
   inputDeadzone: 0.5
   shakeDuration: 0.2
   shakeMagnitude: 1.5
-  selectedColor: {r: 0.22352943, g: 0.7294118, b: 0.054901965, a: 1}
+  selectedColor: {r: 0.16078432, g: 0.6117647, b: 0.1254902, a: 1}
   normalColor: {r: 0, g: 0, b: 0, a: 1}
 --- !u!1 &1538148340
 GameObject:

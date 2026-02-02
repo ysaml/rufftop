@@ -200,18 +200,19 @@ public class PlayerSelectUI : MonoBehaviour
         if (pointsAnimCoroutine != null)
             StopCoroutine(pointsAnimCoroutine);
         
-        pointsAnimCoroutine = StartCoroutine(AnimateValue(
-            displayedPoints,
-            targetPoints,
-            0.5f,
-            (value) => {
-                displayedPoints = value;
-                if (pointsText != null) {
-                    pointsText.text = value.ToString();
-                    ShakeText(pointsText);
+        if (gameObject.activeInHierarchy) 
+            pointsAnimCoroutine = StartCoroutine(AnimateValue(
+                displayedPoints,
+                targetPoints,
+                0.5f,
+                (value) => {
+                    displayedPoints = value;
+                    if (pointsText != null) {
+                        pointsText.text = value.ToString();
+                        ShakeText(pointsText);
+                    }
                 }
-            }
-        ));
+            ));
     }
 
     public void UpdateCoins()
@@ -224,18 +225,19 @@ public class PlayerSelectUI : MonoBehaviour
         if (coinsAnimCoroutine != null)
             StopCoroutine(coinsAnimCoroutine);
         
-        coinsAnimCoroutine = StartCoroutine(AnimateValue(
-            displayedCoins,
-            targetCoins,
-            0.5f,
-            (value) => {
-                displayedCoins = value;
-                if (coinsText != null) {
-                    coinsText.text = value.ToString();
-                    ShakeText(coinsText);
+        if (gameObject.activeInHierarchy) 
+            coinsAnimCoroutine = StartCoroutine(AnimateValue(
+                displayedCoins,
+                targetCoins,
+                0.5f,
+                (value) => {
+                    displayedCoins = value;
+                    if (coinsText != null) {
+                        coinsText.text = value.ToString();
+                        ShakeText(coinsText);
+                    }
                 }
-            }
-        ));
+            ));
     }
 
     private IEnumerator AnimateValue(int startValue, int endValue, float duration, System.Action<int> onUpdate)

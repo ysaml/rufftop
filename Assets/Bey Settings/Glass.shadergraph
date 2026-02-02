@@ -26,6 +26,9 @@
         },
         {
             "m_Id": "6fb44de8ec4a4381947ed928533ee53d"
+        },
+        {
+            "m_Id": "56808643291c4dfbb9110cec4fcf978f"
         }
     ],
     "m_Keywords": [],
@@ -152,6 +155,9 @@
         },
         {
             "m_Id": "33bac12cbabe44db90c317793bc0296b"
+        },
+        {
+            "m_Id": "0d253b10f3bb445ca1b3e12d9630ae70"
         }
     ],
     "m_GroupDatas": [
@@ -164,6 +170,20 @@
     ],
     "m_StickyNoteDatas": [],
     "m_Edges": [
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "0d253b10f3bb445ca1b3e12d9630ae70"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "85cf26eb736e450f829bb8e82f1f58bc"
+                },
+                "m_SlotId": 0
+            }
+        },
         {
             "m_OutputSlot": {
                 "m_Node": {
@@ -805,6 +825,42 @@
     "m_RangeValues": {
         "x": 0.0,
         "y": 1.0
+    }
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "0d253b10f3bb445ca1b3e12d9630ae70",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "Property",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": -140.27178955078126,
+            "y": 562.9700317382813,
+            "width": 0.0,
+            "height": 0.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "63cc0af95aae4449af2efa3ec746aa4a"
+        }
+    ],
+    "synonyms": [],
+    "m_Precision": 0,
+    "m_PreviewExpanded": true,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_Property": {
+        "m_Id": "56808643291c4dfbb9110cec4fcf978f"
     }
 }
 
@@ -1589,8 +1645,8 @@
     "m_ObjectId": "2a7ee7f2c1d04adb8af01483d2d55f6c",
     "m_Title": "Frost",
     "m_Position": {
-        "x": -2113.60009765625,
-        "y": 660.8001098632813
+        "x": -2113.599853515625,
+        "y": 660.7999267578125
     }
 }
 
@@ -2148,6 +2204,34 @@
 }
 
 {
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "56808643291c4dfbb9110cec4fcf978f",
+    "m_Guid": {
+        "m_GuidSerialized": "d6040cea-2661-4f96-94e0-bafd32d21f3d"
+    },
+    "m_Name": "Alpha",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "Alpha",
+    "m_DefaultReferenceName": "_Alpha",
+    "m_OverrideReferenceName": "",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_DismissedVersion": 0,
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_Value": 1.0,
+    "m_FloatType": 1,
+    "m_RangeValues": {
+        "x": 0.0,
+        "y": 1.0
+    }
+}
+
+{
     "m_SGVersion": 0,
     "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
     "m_ObjectId": "5a42855794cf4de1b33fa03f6cd199b4",
@@ -2209,6 +2293,21 @@
     "m_ShaderOutputName": "Sampler",
     "m_StageCapability": 3,
     "m_BareResource": false
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector1MaterialSlot",
+    "m_ObjectId": "63cc0af95aae4449af2efa3ec746aa4a",
+    "m_Id": 0,
+    "m_DisplayName": "Alpha",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 3,
+    "m_Value": 0.0,
+    "m_DefaultValue": 0.0,
+    "m_Labels": []
 }
 
 {
@@ -2651,6 +2750,9 @@
         },
         {
             "m_Id": "6fb44de8ec4a4381947ed928533ee53d"
+        },
+        {
+            "m_Id": "56808643291c4dfbb9110cec4fcf978f"
         }
     ]
 }
@@ -4443,7 +4545,7 @@
     "m_ObjectId": "e76c00e068934693923883a41e38fddb",
     "m_Title": "Refracted UV",
     "m_Position": {
-        "x": -1969.5999755859375,
+        "x": -1969.599853515625,
         "y": -6.40008544921875
     }
 }

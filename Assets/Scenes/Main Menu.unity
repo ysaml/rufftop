@@ -11391,7 +11391,7 @@ Camera:
   m_AllowMSAA: 1
   m_AllowDynamicResolution: 0
   m_ForceIntoRT: 0
-  m_OcclusionCulling: 1
+  m_OcclusionCulling: 0
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
 --- !u!4 &330585546
@@ -11476,8 +11476,8 @@ MonoBehaviour:
   rotationSmoothSpeed: 0.8
   minZoom: 6
   maxZoom: 25
-  zoomDamping: 0.05
-  minTargetDistance: 5
+  zoomDamping: 0.025
+  minTargetDistance: 3
   maxTargetDistance: 25
   defaultShakeDuration: 0.4
   defaultShakeMagnitude: 0.8
@@ -11501,78 +11501,6 @@ MonoBehaviour:
   blendDistance: 0
   weight: 1
   sharedProfile: {fileID: 11400000, guid: f99bfb6c4a5c5754aa25c922396b5ef6, type: 2}
---- !u!1 &340326641
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 340326643}
-  - component: {fileID: 340326642}
-  m_Layer: 0
-  m_Name: Terrain
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 126
-  m_IsActive: 1
---- !u!218 &340326642
-Terrain:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 340326641}
-  m_Enabled: 1
-  serializedVersion: 6
-  m_TerrainData: {fileID: 15600000, guid: 23100d891f136b248948bfdf737632f5, type: 2}
-  m_TreeDistance: 5000
-  m_TreeBillboardDistance: 50
-  m_TreeCrossFadeLength: 5
-  m_TreeMaximumFullLODCount: 50
-  m_DetailObjectDistance: 80
-  m_DetailObjectDensity: 1
-  m_HeightmapPixelError: 5
-  m_SplatMapDistance: 1000
-  m_HeightmapMinimumLODSimplification: 0
-  m_HeightmapMaximumLOD: 0
-  m_ShadowCastingMode: 2
-  m_DrawHeightmap: 1
-  m_DrawInstanced: 0
-  m_DrawTreesAndFoliage: 1
-  m_StaticShadowCaster: 0
-  m_IgnoreQualitySettings: 0
-  m_ReflectionProbeUsage: 1
-  m_MaterialTemplate: {fileID: 2100000, guid: 594ea882c5a793440b60ff72d896021e, type: 2}
-  m_BakeLightProbesForTrees: 1
-  m_PreserveTreePrototypeLayers: 0
-  m_DeringLightProbesForTrees: 1
-  m_ReceiveGI: 1
-  m_ScaleInLightmap: 0.0256
-  m_LightmapParameters: {fileID: 15203, guid: 0000000000000000f000000000000000, type: 0}
-  m_GroupingID: 0
-  m_RenderingLayerMask: 1
-  m_AllowAutoConnect: 1
-  m_EnableHeightmapRayTracing: 1
-  m_EnableTreesAndDetailsRayTracing: 0
-  m_TreeMotionVectorModeOverride: 3
---- !u!4 &340326643
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 340326641}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -50, y: 0, z: -50}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &341137088
 GameObject:
   m_ObjectHideFlags: 0
@@ -13841,16 +13769,102 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 98c619373ee98774898802cf0d3cbe0b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  baseImpactForce: 10
-  spinInfluence: 0.6
-  massInfluence: 0.5
-  resistanceReduction: 0.025
-  verticalBoostFactor: 0.8
+  activeProfileIndex: 1
+  impactProfiles:
+  - profileName: Default
+    baseForce: 10
+    spinInfluence: 0.5
+    massInfluence: 0.3
+    resistanceReduction: 0.2
+    verticalBoostFactor: 0.15
+  - profileName: Aggressive
+    baseForce: 15
+    spinInfluence: 1
+    massInfluence: 0.3
+    resistanceReduction: 0.15
+    verticalBoostFactor: 0.15
+  - profileName: Defensive
+    baseForce: 8
+    spinInfluence: 0.5
+    massInfluence: 0.3
+    resistanceReduction: 0.1
+    verticalBoostFactor: 0.15
   minimumForce: 100
   maximumForce: 4000
-  forceMultiplier: 45
-  damageMultiplier: 0.01
+  forceMultiplier: 25
+  damageMultiplier: 0.025
   impactCooldownDuration: 0.2
+  randomness:
+    enableForceRandomness: 1
+    forceVariation: 0.15
+    enableDirectionRandomness: 1
+    directionScatterAngle: 15
+    enableCriticalHits: 1
+    criticalHitChance: 0.1
+    criticalHitMultiplier: 2
+    enableGlancingBlows: 1
+    glancingBlowChance: 0.1
+    glancingBlowMultiplier: 0.5
+  combo:
+    enableComboSystem: 1
+    comboTimeWindow: 2
+    maxComboCount: 10
+    comboForceBonus: 0.5
+    comboDamageBonus: 0.2
+    enableComboShakeEscalation: 1
+    comboShakeMultiplier: 0.1
+    enableComboPitchEscalation: 1
+    comboPitchIncrease: 0.05
+  effects:
+    enableFreezeFrame: 1
+    freezeFrameDuration: 0.022
+    enableScreenShake: 1
+    baseShakeDuration: 0.1
+    baseShakeMagnitude: 2
+    enableImpactSound: 1
+    baseVolume: 0.7
+    minPitch: 0.9
+    maxPitch: 1.1
+    enableParticles: 1
+    scaleParticlesWithForce: 1
+    particleScaleMultiplier: 1
+    lightThreshold: 10
+    normalThreshold: 25
+    heavyThreshold: 40
+  physics:
+    enableAngularImpact: 0
+    torqueMultiplier: 0.5
+    enableBounce: 1
+    bounceCoefficient: 1
+    elasticity: 0.5
+    knockbackCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0.011493683
+        value: 0.4902649
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    knockbackScaleMultiplier: 1.5
+  debugMode: 1
+  logImpactDetails: 1
+  maxEventHistory: 50
 --- !u!1 &726179476
 GameObject:
   m_ObjectHideFlags: 0
@@ -24850,6 +24864,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f32fefac0b442e648a471de60484e290, type: 2}
+    - target: {fileID: 1248719497295596305, guid: 2698d042cac6e5c4cbb4ebb4e260a062, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: f32fefac0b442e648a471de60484e290, type: 2}
     - target: {fileID: 1541069958015610814, guid: 2698d042cac6e5c4cbb4ebb4e260a062, type: 3}
       propertyPath: m_AnchorMax.y
       value: 1
@@ -31884,7 +31902,7 @@ RectTransform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1038818017}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0.0002599527}
+  m_LocalPosition: {x: 0, y: 0, z: 50}
   m_LocalScale: {x: 0.9, y: 0.9, z: 0.9}
   m_ConstrainProportionsScale: 1
   m_Children:
@@ -49341,7 +49359,7 @@ MonoBehaviour:
     coinMultiplier: 0
     flatCoinBonus: 0
     hasLuckyChance: 0
-    weight: 5
+    weight: 10
     chance:
       chance: 20
   - materialType: 6
@@ -49351,13 +49369,13 @@ MonoBehaviour:
     coinMultiplier: 0
     flatCoinBonus: 0
     hasLuckyChance: 0
-    weight: 8
+    weight: 10
     chance:
-      chance: 10
+      chance: 5
   - materialType: 3
     material: {fileID: 2100000, guid: 314180f7d568ac54fb311fa9dd555951, type: 2}
     additionalCost: 50
-    materialInfluence: 0
+    materialInfluence: 1
     coinMultiplier: 0
     flatCoinBonus: 50
     hasLuckyChance: 0
@@ -49371,7 +49389,7 @@ MonoBehaviour:
     coinMultiplier: 0
     flatCoinBonus: 0
     hasLuckyChance: 0
-    weight: 16
+    weight: 15
     chance:
       chance: 20
   - materialType: 1
@@ -49381,7 +49399,7 @@ MonoBehaviour:
     coinMultiplier: 0
     flatCoinBonus: 0
     hasLuckyChance: 0
-    weight: 2
+    weight: 5
     chance:
       chance: 80
   crownPrefabs:
@@ -49495,31 +49513,229 @@ MonoBehaviour:
   drivers: []
   blings: []
   beyLayerMask: 6
-  rarityBias: 1.5
-  balancedMultiplier: 1
-  spinMultiplier: 1
-  resistanceMultiplier: 1
-  crownSpinRange: {x: 5, y: 10}
-  crownResistRange: {x: 5, y: 10}
-  linkSpinRange: {x: 10, y: 20}
-  linkResistRange: {x: 0, y: 10}
-  driverSpinRange: {x: 0, y: 10}
-  driverResistRange: {x: 10, y: 30}
+  globalDistribution:
+    curveType: 1
+    customCurve:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    bias: 2
+    bellWidth: 0.25
+    bellCenter: 0.5
+  crownStats:
+    spinRange: {x: 1, y: 10}
+    resistRange: {x: 1, y: 10}
+    useCustomDistribution: 0
+    customDistribution:
+      curveType: 1
+      customCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      bias: 2
+      bellWidth: 0.25
+      bellCenter: 0.5
+  linkStats:
+    spinRange: {x: 1, y: 10}
+    resistRange: {x: 1, y: 10}
+    useCustomDistribution: 0
+    customDistribution:
+      curveType: 1
+      customCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      bias: 2
+      bellWidth: 0.25
+      bellCenter: 0.5
+  driverStats:
+    spinRange: {x: 1, y: 10}
+    resistRange: {x: 1, y: 10}
+    useCustomDistribution: 0
+    customDistribution:
+      curveType: 1
+      customCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      bias: 2
+      bellWidth: 0.25
+      bellCenter: 0.5
+  blingStats:
+    spinRange: {x: 2, y: 25}
+    resistRange: {x: 2, y: 25}
+    useCustomDistribution: 0
+    customDistribution:
+      curveType: 1
+      customCurve:
+        serializedVersion: 2
+        m_Curve:
+        - serializedVersion: 3
+          time: 0
+          value: 0
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        - serializedVersion: 3
+          time: 1
+          value: 1
+          inSlope: 0
+          outSlope: 0
+          tangentMode: 0
+          weightedMode: 0
+          inWeight: 0
+          outWeight: 0
+        m_PreInfinity: 2
+        m_PostInfinity: 2
+        m_RotationOrder: 4
+      bias: 2
+      bellWidth: 0.25
+      bellCenter: 0.5
   statIncrement: 5
   maxStatValue: 50
+  minStatDifference: 5
+  archetypes:
+  - name: Balanced
+    weight: 25
+    primaryMultiplier: 1.2
+    secondaryMultiplier: 1.2
+    spinIsPrimary: 1
+    multiplierVariance: 10
+  - name: Spin Master
+    weight: 20
+    primaryMultiplier: 2
+    secondaryMultiplier: 1
+    spinIsPrimary: 1
+    multiplierVariance: 10
+  - name: Tank
+    weight: 15
+    primaryMultiplier: 1
+    secondaryMultiplier: 2
+    spinIsPrimary: 0
+    multiplierVariance: 10
+  - name: Glass Cannon
+    weight: 15
+    primaryMultiplier: 2.5
+    secondaryMultiplier: 0.7
+    spinIsPrimary: 1
+    multiplierVariance: 10
+  - name: Juggernaut
+    weight: 10
+    primaryMultiplier: 0.8
+    secondaryMultiplier: 2.5
+    spinIsPrimary: 0
+    multiplierVariance: 10
   commonBlingRarity:
+    name: common
     costMultiplier: 1
     chance: 60
+    displayColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+    statBonus: 1
   epicBlingRarity:
+    name: epic
     costMultiplier: 2.5
     chance: 30
+    displayColor: {r: 0.6, g: 0.2, b: 0.8, a: 1}
+    statBonus: 1.5
   legendaryBlingRarity:
+    name: legendary
     costMultiplier: 5
     chance: 10
+    displayColor: {r: 1, g: 0.84, b: 0, a: 1}
+    statBonus: 2
   baseBlingCost: 1
   baseCrownCost: 1
   baseLinkCost: 1
   baseDriverCost: 1
+  costPerStatPoint: 0.01
+  costVariance: 10
+  randomSeed: 0
+  statNoise: 1
+  luckyRollChance: 2
+  luckyRollBonus: 1.2
 --- !u!1 &1503560417
 GameObject:
   m_ObjectHideFlags: 0
@@ -61269,4 +61485,3 @@ SceneRoots:
   - {fileID: 8929935968877131167}
   - {fileID: 1555456609}
   - {fileID: 1796186778}
-  - {fileID: 340326643}

@@ -128,7 +128,7 @@ public class AbilityUI : MonoBehaviour
             float currentAlpha = Mathf.Lerp(minHeightAlpha, maxHeightAlpha, alphaLerp);
             
             // Set text with alpha
-            Color textColor = shieldBarGradient.Evaluate(1-currentAlpha);
+            Color textColor = abilityIndicator.heightText.color;
             textColor.a = currentAlpha;
             abilityIndicator.heightText.color = textColor;
             

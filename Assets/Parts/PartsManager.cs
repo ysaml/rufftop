@@ -9,6 +9,96 @@ public struct ChanceOption
     [Range(0f, 100f)] public float chance;
 }
 
+[System.Serializable]
+public class StatDistribution
+{
+    public enum CurveType { Linear, Exponential, Bell, Uniform, Custom }
+    
+    [Tooltip("Type of distribution curve for stat generation")]
+    public CurveType curveType = CurveType.Exponential;
+    
+    [Tooltip("Custom curve for fine-tuned control (only used when curveType is Custom)")]
+    public AnimationCurve customCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+    
+    [Tooltip("Bias towards lower (>1) or higher (<1) values")]
+    [Range(0.1f, 5f)] public float bias = 2f;
+    
+    [Tooltip("Standard deviation for bell curve distribution")]
+    [Range(0.1f, 0.5f)] public float bellWidth = 0.25f;
+    
+    [Tooltip("Center point for bell curve (0-1 normalized)")]
+    [Range(0f, 1f)] public float bellCenter = 0.5f;
+
+    public float Sample()
+    {
+        float t = Random.value;
+        return curveType switch
+        {
+            CurveType.Linear => t,
+            CurveType.Exponential => Mathf.Pow(t, bias),
+            CurveType.Bell => SampleBellCurve(),
+            CurveType.Uniform => t,
+            CurveType.Custom => customCurve.Evaluate(t),
+            _ => t
+        };
+    }
+
+    private float SampleBellCurve()
+    {
+        // Box-Muller transform for Gaussian distribution
+        float u1 = 1f - Random.value;
+        float u2 = 1f - Random.value;
+        float normal = Mathf.Sqrt(-2f * Mathf.Log(u1)) * Mathf.Sin(2f * Mathf.PI * u2);
+        float result = bellCenter + normal * bellWidth;
+        return Mathf.Clamp01(result);
+    }
+}
+
+[System.Serializable]
+public class ArchetypeConfig
+{
+    [Tooltip("Name for identification")]
+    public string name = "Balanced";
+    
+    [Tooltip("Chance weight for this archetype")]
+    [Range(0f, 100f)] public float weight = 25f;
+    
+    [Tooltip("Multiplier applied to primary stat")]
+    [Range(0.5f, 5f)] public float primaryMultiplier = 1.2f;
+    
+    [Tooltip("Multiplier applied to secondary stat")]
+    [Range(0.5f, 5f)] public float secondaryMultiplier = 1.2f;
+    
+    [Tooltip("Which stat is primary for this archetype")]
+    public bool spinIsPrimary = true;
+    
+    [Tooltip("Random variance applied to multipliers (±%)")]
+    [Range(0f, 50f)] public float multiplierVariance = 10f;
+
+    public float GetPrimaryMultiplier()
+    {
+        float variance = Random.Range(-multiplierVariance, multiplierVariance) / 100f;
+        return primaryMultiplier * (1f + variance);
+    }
+
+    public float GetSecondaryMultiplier()
+    {
+        float variance = Random.Range(-multiplierVariance, multiplierVariance) / 100f;
+        return secondaryMultiplier * (1f + variance);
+    }
+}
+
+[System.Serializable]
+public class PartStatRanges
+{
+    public Vector2 spinRange = new Vector2(5, 50);
+    public Vector2 resistRange = new Vector2(5, 50);
+    
+    [Tooltip("Override distribution for this part type")]
+    public bool useCustomDistribution = false;
+    public StatDistribution customDistribution = new StatDistribution();
+}
+
 public class PartsManager : MonoBehaviour
 {
     public static PartsManager Instance { get; private set; }
@@ -16,70 +106,170 @@ public class PartsManager : MonoBehaviour
     [Header("Materials")]
     [SerializeField] private List<MaterialProperties> materialProperties;
 
+    [Header("Part Prefabs")]
     public GameObject[] crownPrefabs;
     public GameObject[] linkPrefabs;
     public GameObject[] driverPrefabs;
+    
+    [Header("Bling Prefabs")]
     public GameObject[] commonBling;
     public GameObject[] epicBling;
     public GameObject[] legendaryBling;
+    
+    [Header("Runtime Collections")]
     public List<Crown> crowns;
     public List<Link> links;
     public List<Driver> drivers;
     public List<Bling> blings;
+    
     [SerializeField] private int beyLayerMask;
 
-    [SerializeField, Range(1f, 10f)] private float rarityBias = 3f;
+    [Header("=== STAT GENERATION SYSTEM ===")]
+    [Tooltip("Global distribution settings for all stat generation")]
+    [SerializeField] private StatDistribution globalDistribution = new StatDistribution();
+    
+    [Header("Part-Specific Ranges")]
+    [SerializeField] private PartStatRanges crownStats = new PartStatRanges();
+    [SerializeField] private PartStatRanges linkStats = new PartStatRanges();
+    [SerializeField] private PartStatRanges driverStats = new PartStatRanges();
+    [SerializeField] private PartStatRanges blingStats = new PartStatRanges { spinRange = new Vector2(2, 25), resistRange = new Vector2(2, 25) };
 
-    [Header("Archetype Multipliers")]
-    [SerializeField] private float balancedMultiplier = 1.2f;
-    [SerializeField] private float spinMultiplier = 2f;
-    [SerializeField] private float resistanceMultiplier = 2f;
-
-    [SerializeField] private Vector2 crownSpinRange;
-    [SerializeField] private Vector2 crownResistRange;
-
-    [SerializeField] private Vector2 linkSpinRange;
-    [SerializeField] private Vector2 linkResistRange;
-
-    [SerializeField] private Vector2 driverSpinRange;
-    [SerializeField] private Vector2 driverResistRange;
-
-    [SerializeField] private int statIncrement = 5;
+    [Header("Stat Constraints")]
+    [SerializeField, Range(1, 10)] private int statIncrement = 5;
     [SerializeField] private float maxStatValue = 50;
+    [SerializeField, Tooltip("Minimum difference between spin and resistance stats")]
+    [Range(0, 20)] private int minStatDifference = 5;
+
+    [Header("=== ARCHETYPE SYSTEM ===")]
+    [Tooltip("Define custom archetypes with weighted chances")]
+    [SerializeField] private List<ArchetypeConfig> archetypes = new List<ArchetypeConfig>
+    {
+        new ArchetypeConfig { name = "Balanced", weight = 25f, primaryMultiplier = 1.2f, secondaryMultiplier = 1.2f, spinIsPrimary = true },
+        new ArchetypeConfig { name = "Spin Master", weight = 25f, primaryMultiplier = 2f, secondaryMultiplier = 1f, spinIsPrimary = true },
+        new ArchetypeConfig { name = "Tank", weight = 25f, primaryMultiplier = 1f, secondaryMultiplier = 2f, spinIsPrimary = false },
+        new ArchetypeConfig { name = "Glass Cannon", weight = 15f, primaryMultiplier = 2.5f, secondaryMultiplier = 0.7f, spinIsPrimary = true },
+        new ArchetypeConfig { name = "Juggernaut", weight = 10f, primaryMultiplier = 0.8f, secondaryMultiplier = 2.5f, spinIsPrimary = false }
+    };
 
     [System.Serializable]
     public struct BlingRarity
     {
+        public string name;
         public float costMultiplier;
         [Range(0f, 100f)] public float chance;
+        public Color displayColor;
+        [Tooltip("Stat bonus multiplier for this rarity")]
+        [Range(1f, 3f)] public float statBonus;
     }
 
-    [SerializeField] private BlingRarity commonBlingRarity = new BlingRarity { costMultiplier = 1f, chance = 60f };
-    [SerializeField] private BlingRarity epicBlingRarity = new BlingRarity { costMultiplier = 2.5f, chance = 30f };
-    [SerializeField] private BlingRarity legendaryBlingRarity = new BlingRarity { costMultiplier = 5f, chance = 10f };
-    [Header("Part Costs")]
+    [Header("=== BLING RARITY SYSTEM ===")]
+    [SerializeField] private BlingRarity commonBlingRarity = new BlingRarity 
+    { 
+        name = "common", costMultiplier = 1f, chance = 60f, 
+        displayColor = Color.gray, statBonus = 1f 
+    };
+    [SerializeField] private BlingRarity epicBlingRarity = new BlingRarity 
+    { 
+        name = "epic", costMultiplier = 2.5f, chance = 30f, 
+        displayColor = new Color(0.6f, 0.2f, 0.8f), statBonus = 1.5f 
+    };
+    [SerializeField] private BlingRarity legendaryBlingRarity = new BlingRarity 
+    { 
+        name = "legendary", costMultiplier = 5f, chance = 10f, 
+        displayColor = new Color(1f, 0.84f, 0f), statBonus = 2f 
+    };
+    
+    [Header("=== COST CALCULATION ===")]
     [SerializeField] private float baseBlingCost = 100f;
     [SerializeField] private float baseCrownCost = 300f;
     [SerializeField] private float baseLinkCost = 250f;
     [SerializeField] private float baseDriverCost = 200f;
+    
+    [Tooltip("How much each stat point affects cost")]
+    [SerializeField, Range(0.01f, 0.2f)] private float costPerStatPoint = 0.05f;
+    
+    [Tooltip("Additional randomness in cost calculation (±%)")]
+    [SerializeField, Range(0f, 30f)] private float costVariance = 10f;
+
+    [Header("=== RANDOMNESS SETTINGS ===")]
+    [Tooltip("Seed for reproducible results (0 = random each time)")]
+    [SerializeField] private int randomSeed = 0;
+    
+    [Tooltip("Add slight random perturbation to final stats")]
+    [SerializeField, Range(0f, 20f)] private float statNoise = 5f;
+    
+    [Tooltip("Lucky roll chance - parts get bonus stats")]
+    [SerializeField, Range(0f, 10f)] private float luckyRollChance = 2f;
+    
+    [Tooltip("Lucky roll stat bonus multiplier")]
+    [SerializeField, Range(1.1f, 2f)] private float luckyRollBonus = 1.3f;
 
     // Cache for material chances
     private ChanceOption[] cachedMaterialChances;
+    private float[] cachedArchetypeWeights;
 
-    private int SampleBiasedRange(Vector2 range)
+    #region Core Sampling Methods
+    
+    private StatDistribution GetDistributionFor(PartStatRanges partStats)
+    {
+        return partStats.useCustomDistribution ? partStats.customDistribution : globalDistribution;
+    }
+
+    private int SampleFromRange(Vector2 range, StatDistribution distribution)
     {
         int minVal = Mathf.FloorToInt(Mathf.Min(range.x, range.y));
         int maxVal = Mathf.FloorToInt(Mathf.Max(range.x, range.y));
         
-        // Convert to increment steps
-        int minSteps = Mathf.FloorToInt(minVal / statIncrement);
-        int maxSteps = Mathf.FloorToInt(maxVal / statIncrement);
+        int minSteps = Mathf.FloorToInt((float)minVal / statIncrement);
+        int maxSteps = Mathf.FloorToInt((float)maxVal / statIncrement);
         
-        // Pick random step with bias
-        int randomStep = Mathf.FloorToInt(Mathf.Lerp(minSteps, maxSteps, Mathf.Pow(Random.value, rarityBias)));
+        float t = distribution.Sample();
+        int step = Mathf.RoundToInt(Mathf.Lerp(minSteps, maxSteps, t));
         
-        // Convert back to actual value
-        return randomStep * statIncrement;
+        return step * statIncrement;
+    }
+
+    private int SampleFromRangeExcluding(Vector2 range, StatDistribution distribution, int excludeValue, int minDiff)
+    {
+        int minVal = Mathf.FloorToInt(Mathf.Min(range.x, range.y));
+        int maxVal = Mathf.FloorToInt(Mathf.Max(range.x, range.y));
+        
+        int minSteps = Mathf.FloorToInt((float)minVal / statIncrement);
+        int maxSteps = Mathf.FloorToInt((float)maxVal / statIncrement);
+        int totalSteps = maxSteps - minSteps + 1;
+        
+        if (totalSteps <= 1)
+        {
+            int baseVal = minSteps * statIncrement;
+            int diff = Mathf.Abs(baseVal - excludeValue);
+            if (diff < minDiff)
+                return Mathf.FloorToInt(Mathf.Min(baseVal + minDiff, maxStatValue));
+            return baseVal;
+        }
+        
+        int excludeStep = excludeValue / statIncrement;
+        int minDiffSteps = Mathf.CeilToInt((float)minDiff / statIncrement);
+        
+        // Try sampling with distribution, ensuring minimum difference
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            float t = distribution.Sample();
+            int step = Mathf.RoundToInt(Mathf.Lerp(minSteps, maxSteps, t));
+            
+            if (Mathf.Abs(step - excludeStep) >= minDiffSteps)
+                return step * statIncrement;
+        }
+        
+        // Fallback: offset from excluded value
+        int offset = minDiffSteps * (Random.value > 0.5f ? 1 : -1);
+        int fallbackStep = Mathf.Clamp(excludeStep + offset, minSteps, maxSteps);
+        
+        if (Mathf.Abs(fallbackStep - excludeStep) < minDiffSteps)
+            fallbackStep = excludeStep > (minSteps + maxSteps) / 2 
+                ? excludeStep - minDiffSteps 
+                : excludeStep + minDiffSteps;
+        
+        return Mathf.Max(1, Mathf.Clamp(fallbackStep * statIncrement, minVal, (int)maxStatValue));
     }
 
     private int RoundToIncrement(float value)
@@ -87,41 +277,91 @@ public class PartsManager : MonoBehaviour
         return Mathf.RoundToInt(value / statIncrement) * statIncrement;
     }
 
-    private float ClampToMax(float value)
+    private int ApplyNoise(int value)
     {
-        return Mathf.Min(value, maxStatValue);
+        if (statNoise <= 0) return value;
+        
+        float noise = Random.Range(-statNoise, statNoise);
+        return RoundToIncrement(Mathf.Clamp(value + noise, 1, maxStatValue));
     }
 
-    private int CalculateCostFromStats(int spin, int resistance, float baseCost, MaterialProperties material)
+    private bool IsLuckyRoll()
     {
-        // Cost scales with combined stats
-        float statTotal = spin + resistance + material.weight;
-        float costMultiplier = 1f + (statTotal / 2f); // Every 100 stats adds 1x multiplier
-        return Mathf.FloorToInt((baseCost * costMultiplier) + material.additionalCost);
+        return Random.value * 100f < luckyRollChance;
     }
 
-    private enum ArchetypeType { Balanced, Spin, Resistance }
+    #endregion
 
-    private ArchetypeType GetRandomArchetype()
+    #region Archetype System
+
+    private void CacheArchetypeWeights()
     {
-        int rand = Random.Range(0, 4);
-        return (ArchetypeType)rand;
+        if (archetypes == null || archetypes.Count == 0) return;
+        
+        cachedArchetypeWeights = new float[archetypes.Count];
+        for (int i = 0; i < archetypes.Count; i++)
+            cachedArchetypeWeights[i] = archetypes[i].weight;
     }
 
-    // Get a random material based on chance probabilities
+    private ArchetypeConfig GetRandomArchetype()
+    {
+        if (archetypes == null || archetypes.Count == 0)
+            return new ArchetypeConfig();
+        
+        if (cachedArchetypeWeights == null || cachedArchetypeWeights.Length != archetypes.Count)
+            CacheArchetypeWeights();
+        
+        float total = 0f;
+        foreach (var w in cachedArchetypeWeights) total += w;
+        
+        float r = Random.value * total;
+        float cumulative = 0f;
+        
+        for (int i = 0; i < archetypes.Count; i++)
+        {
+            cumulative += cachedArchetypeWeights[i];
+            if (r <= cumulative) return archetypes[i];
+        }
+        
+        return archetypes[archetypes.Count - 1];
+    }
+
+    #endregion
+
+    #region Cost Calculation
+
+    private int CalculateCost(int spin, int resistance, float baseCost, MaterialProperties material)
+    {
+        float statTotal = spin + resistance;
+        float statMultiplier = 1f + (statTotal * costPerStatPoint);
+        float materialBonus = material.weight + material.additionalCost;
+        
+        float baseFinalCost = baseCost * statMultiplier + materialBonus;
+        
+        // Apply variance
+        if (costVariance > 0)
+        {
+            float variance = Random.Range(-costVariance, costVariance) / 100f;
+            baseFinalCost *= (1f + variance);
+        }
+        
+        return Mathf.Max(1, Mathf.FloorToInt(baseFinalCost));
+    }
+
+    #endregion
+
+    #region Material System
+
     private MaterialProperties GetRandomMaterial()
     {
         if (materialProperties == null || materialProperties.Count == 0)
             return new MaterialProperties { materialType = MaterialType.none, chance = new ChanceOption() };
 
-        // Use cached chances if available
         if (cachedMaterialChances == null || cachedMaterialChances.Length != materialProperties.Count)
         {
             cachedMaterialChances = new ChanceOption[materialProperties.Count];
             for (int i = 0; i < materialProperties.Count; i++)
-            {
-                cachedMaterialChances[i] = materialProperties[i].chance ;
-            }
+                cachedMaterialChances[i] = materialProperties[i].chance;
         }
 
         int index = PickByChance(cachedMaterialChances);
@@ -139,92 +379,105 @@ public class PartsManager : MonoBehaviour
         }
     }
 
+    #endregion
+
+    #region Attribute Assignment
+
+    private void AssignStats(Part part, PartStatRanges ranges, float baseCost)
+    {
+        var distribution = GetDistributionFor(ranges);
+        var archetype = GetRandomArchetype();
+        bool isLucky = IsLuckyRoll();
+        
+        // Generate base stats
+        int baseSpin = SampleFromRange(ranges.spinRange, distribution);
+        int baseResist = SampleFromRangeExcluding(ranges.resistRange, distribution, baseSpin, minStatDifference);
+        
+        // Apply archetype multipliers
+        float spinMult = archetype.spinIsPrimary ? archetype.GetPrimaryMultiplier() : archetype.GetSecondaryMultiplier();
+        float resistMult = archetype.spinIsPrimary ? archetype.GetSecondaryMultiplier() : archetype.GetPrimaryMultiplier();
+        
+        int finalSpin = RoundToIncrement(baseSpin * spinMult);
+        int finalResist = RoundToIncrement(baseResist * resistMult);
+        
+        // Apply lucky bonus
+        if (isLucky)
+        {
+            finalSpin = RoundToIncrement(finalSpin * luckyRollBonus);
+            finalResist = RoundToIncrement(finalResist * luckyRollBonus);
+        }
+        
+        // Apply noise and clamp (minimum value of 1)
+        finalSpin = Mathf.Clamp(ApplyNoise(finalSpin), 5, (int)maxStatValue);
+        finalResist = Mathf.Clamp(ApplyNoise(finalResist), 5, (int)maxStatValue);
+        
+        // Assign to part
+        part.spin = finalSpin;
+        part.resistance = finalResist;
+        part.SetIsLucky(isLucky);
+        part.materialProperties = GetRandomMaterial();
+        
+        if (part.materialProperties.material != null)
+            ApplyMaterialToRenderers(part.transform, part.materialProperties.material);
+        
+        part.SetCost(CalculateCost(finalSpin, finalResist, baseCost, part.materialProperties));
+    }
+
     private void AssignAttributesTo(Crown comp)
     {
-        ArchetypeType archetype = GetRandomArchetype();
-        
-        comp.spin = SampleBiasedRange(crownSpinRange);
-        comp.resistance = SampleBiasedRange(crownResistRange);
-
-        comp.materialProperties = GetRandomMaterial();
-        ApplyMaterialToRenderers(comp.transform, comp.materialProperties.material);
-
-        switch (archetype)
-        {
-            case ArchetypeType.Balanced:
-                comp.spin = ClampToMax(RoundToIncrement(comp.spin * balancedMultiplier));
-                comp.resistance = ClampToMax(RoundToIncrement(comp.resistance * balancedMultiplier));
-                break;
-            case ArchetypeType.Spin:
-                comp.spin = ClampToMax(RoundToIncrement(comp.spin * spinMultiplier));
-                comp.resistance = ClampToMax(comp.resistance);
-                break;
-            case ArchetypeType.Resistance:
-                comp.spin = ClampToMax(comp.spin);
-                comp.resistance = ClampToMax(RoundToIncrement(comp.resistance * resistanceMultiplier));
-                break;
-        }
-
-        comp.SetCost(CalculateCostFromStats((int)comp.spin, (int)comp.resistance, baseCrownCost, comp.materialProperties));
+        AssignStats(comp, crownStats, baseCrownCost);
     }
 
     private void AssignAttributesTo(Link comp)
     {
-        ArchetypeType archetype = GetRandomArchetype();
-        
-        comp.spin = SampleBiasedRange(linkSpinRange);
-        comp.resistance = SampleBiasedRange(linkResistRange);
-
-        comp.materialProperties = GetRandomMaterial();
-        ApplyMaterialToRenderers(comp.transform, comp.materialProperties.material);
-
-        switch (archetype)
-        {
-            case ArchetypeType.Balanced:
-                comp.spin = ClampToMax(RoundToIncrement(comp.spin * balancedMultiplier));
-                comp.resistance = ClampToMax(RoundToIncrement(comp.resistance * balancedMultiplier));
-                break;
-            case ArchetypeType.Spin:
-                comp.spin = ClampToMax(RoundToIncrement(comp.spin * spinMultiplier));
-                comp.resistance = ClampToMax(comp.resistance);
-                break;
-            case ArchetypeType.Resistance:
-                comp.spin = ClampToMax(comp.spin);
-                comp.resistance = ClampToMax(RoundToIncrement(comp.resistance * resistanceMultiplier));
-                break;
-        }
-
-        comp.SetCost(CalculateCostFromStats((int)comp.spin, (int)comp.resistance, baseLinkCost, comp.materialProperties));
+        AssignStats(comp, linkStats, baseLinkCost);
     }
 
     private void AssignAttributesTo(Driver comp)
     {
-        ArchetypeType archetype = GetRandomArchetype();
-        
-        comp.spin = SampleBiasedRange(driverSpinRange);
-        comp.resistance = SampleBiasedRange(driverResistRange);
-
-        comp.materialProperties = GetRandomMaterial();
-        ApplyMaterialToRenderers(comp.transform, comp.materialProperties.material);
-
-        switch (archetype)
-        {
-            case ArchetypeType.Balanced:
-                comp.spin = ClampToMax(RoundToIncrement(comp.spin * balancedMultiplier));
-                comp.resistance = ClampToMax(RoundToIncrement(comp.resistance * balancedMultiplier));
-                break;
-            case ArchetypeType.Spin:
-                comp.spin = ClampToMax(RoundToIncrement(comp.spin * spinMultiplier));
-                comp.resistance = ClampToMax(comp.resistance);
-                break;
-            case ArchetypeType.Resistance:
-                comp.spin = ClampToMax(comp.spin);
-                comp.resistance = ClampToMax(RoundToIncrement(comp.resistance * resistanceMultiplier));
-                break;
-        }
-
-        comp.SetCost(CalculateCostFromStats((int)comp.spin, (int)comp.resistance, baseDriverCost, comp.materialProperties));
+        AssignStats(comp, driverStats, baseDriverCost);
     }
+
+    private void AssignAttributesTo(Bling comp, BlingRarity rarity)
+    {
+        var distribution = GetDistributionFor(blingStats);
+        var archetype = GetRandomArchetype();
+        bool isLucky = IsLuckyRoll();
+        
+        int baseSpin = SampleFromRange(blingStats.spinRange, distribution);
+        int baseResist = SampleFromRangeExcluding(blingStats.resistRange, distribution, baseSpin, minStatDifference);
+        
+        float spinMult = archetype.spinIsPrimary ? archetype.GetPrimaryMultiplier() : archetype.GetSecondaryMultiplier();
+        float resistMult = archetype.spinIsPrimary ? archetype.GetSecondaryMultiplier() : archetype.GetPrimaryMultiplier();
+        
+        // Apply rarity bonus
+        spinMult *= rarity.statBonus;
+        resistMult *= rarity.statBonus;
+        
+        int finalSpin = RoundToIncrement(baseSpin * spinMult);
+        int finalResist = RoundToIncrement(baseResist * resistMult);
+        
+        if (isLucky)
+        {
+            finalSpin = RoundToIncrement(finalSpin * luckyRollBonus);
+            finalResist = RoundToIncrement(finalResist * luckyRollBonus);
+        }
+        
+        finalSpin = Mathf.Clamp(ApplyNoise(finalSpin), 1, (int)maxStatValue);
+        finalResist = Mathf.Clamp(ApplyNoise(finalResist), 1, (int)maxStatValue);
+        
+        comp.spin = finalSpin;
+        comp.resistance = finalResist;
+        comp.SetIsLucky(isLucky);
+        comp.rarity = rarity.name;
+        comp.materialProperties = GetRandomMaterial();
+        
+        comp.SetCost(Mathf.FloorToInt(baseBlingCost * rarity.costMultiplier));
+    }
+
+    #endregion
+
+    #region Lifecycle
 
     void Awake()
     {
@@ -235,9 +488,15 @@ public class PartsManager : MonoBehaviour
         }
         Instance = this;
         DontDestroyOnLoad(gameObject);
+        
+        if (randomSeed != 0)
+            Random.InitState(randomSeed);
     }
 
-    // picks index based on the chance field of ChanceOption array
+    #endregion
+
+    #region Utility Methods
+
     private static int PickByChance(ChanceOption[] options)
     {
         if (options == null || options.Length == 0) return 0;
@@ -254,105 +513,63 @@ public class PartsManager : MonoBehaviour
         return options.Length - 1;
     }
 
-    public Crown[] GetRandomCrownPossibleParts(int howMany)
+    private T[] GetRandomParts<T>(GameObject[] prefabs, List<T> collection, int howMany, System.Action<T> assignAttributes) where T : Part
     {
-        if (crownPrefabs == null || crownPrefabs.Length == 0 || howMany <= 0)
-            return new Crown[0];
+        if (prefabs == null || prefabs.Length == 0 || howMany <= 0)
+            return new T[0];
 
-        howMany = Mathf.Clamp(howMany, 0, crownPrefabs.Length);
+        howMany = Mathf.Clamp(howMany, 0, prefabs.Length);
 
-        // Reuse array indices instead of creating new list each time
-        int[] availableIndices = new int[crownPrefabs.Length];
-        for (int i = 0; i < crownPrefabs.Length; i++)
+        int[] availableIndices = new int[prefabs.Length];
+        for (int i = 0; i < prefabs.Length; i++)
             availableIndices[i] = i;
 
-        Crown[] result = new Crown[howMany];
+        T[] result = new T[howMany];
         
         for (int i = 0; i < howMany; i++)
         {
-            // Pick random index from available
-            int randomSlot = Random.Range(i, crownPrefabs.Length);
+            int randomSlot = Random.Range(i, prefabs.Length);
             int selectedIdx = availableIndices[randomSlot];
             availableIndices[randomSlot] = availableIndices[i];
             
-            var prefab = crownPrefabs[selectedIdx];
+            var prefab = prefabs[selectedIdx];
             var instance = Instantiate(prefab);
-            var comp = instance.AddComponent<Crown>();
-            AssignAttributesTo(comp);
+            var comp = instance.AddComponent<T>();
+            assignAttributes(comp);
             result[i] = comp;
         }
 
-        if (crowns == null) crowns = new List<Crown>();
-        crowns.AddRange(result);
+        if (collection == null)
+            collection = new List<T>();
+        collection.AddRange(result);
+        
         return result;
+    }
+
+    #endregion
+
+    #region Public API
+
+    public Crown[] GetRandomCrownPossibleParts(int howMany)
+    {
+        return GetRandomParts(crownPrefabs, crowns, howMany, AssignAttributesTo);
     }
 
     public Link[] GetRandomLinkPossibleParts(int howMany)
     {
-        if (linkPrefabs == null || linkPrefabs.Length == 0 || howMany <= 0)
-            return new Link[0];
-
-        howMany = Mathf.Clamp(howMany, 0, linkPrefabs.Length);
-
-        int[] availableIndices = new int[linkPrefabs.Length];
-        for (int i = 0; i < linkPrefabs.Length; i++)
-            availableIndices[i] = i;
-
-        Link[] result = new Link[howMany];
-
-        for (int i = 0; i < howMany; i++)
-        {
-            int randomSlot = Random.Range(i, linkPrefabs.Length);
-            int selectedIdx = availableIndices[randomSlot];
-            availableIndices[randomSlot] = availableIndices[i];
-
-            var prefab = linkPrefabs[selectedIdx];
-            var instance = Instantiate(prefab);
-            var comp = instance.AddComponent<Link>();
-            AssignAttributesTo(comp);
-            result[i] = comp;
-        }
-        if (links == null) links = new List<Link>();
-        links.AddRange(result);
-        return result;
+        return GetRandomParts(linkPrefabs, links, howMany, AssignAttributesTo);
     }
 
     public Driver[] GetRandomDriverPossibleParts(int howMany)
     {
-        if (driverPrefabs == null || driverPrefabs.Length == 0 || howMany <= 0)
-            return new Driver[0];
-
-        howMany = Mathf.Clamp(howMany, 0, driverPrefabs.Length);
-
-        int[] availableIndices = new int[driverPrefabs.Length];
-        for (int i = 0; i < driverPrefabs.Length; i++)
-            availableIndices[i] = i;
-
-        Driver[] result = new Driver[howMany];
-
-        for (int i = 0; i < howMany; i++)
-        {
-            int randomSlot = Random.Range(i, driverPrefabs.Length);
-            int selectedIdx = availableIndices[randomSlot];
-            availableIndices[randomSlot] = availableIndices[i];
-
-            var prefab = driverPrefabs[selectedIdx];
-            var instance = Instantiate(prefab);
-            var comp = instance.AddComponent<Driver>();
-            AssignAttributesTo(comp);
-            result[i] = comp;
-        }
-        if (drivers == null) drivers = new List<Driver>();
-        drivers.AddRange(result);
-        return result;
-    }   
+        return GetRandomParts(driverPrefabs, drivers, howMany, AssignAttributesTo);
+    }
 
     public Bling[] GetRandomBlingParts(int howMany)
     {
         if (howMany <= 0)
             return new Bling[0];
 
-        var result = new Bling[howMany];
         var rarityOptions = new ChanceOption[]
         {
             new ChanceOption { chance = commonBlingRarity.chance },
@@ -360,39 +577,31 @@ public class PartsManager : MonoBehaviour
             new ChanceOption { chance = legendaryBlingRarity.chance }
         };
 
+        BlingRarity[] rarities = { commonBlingRarity, epicBlingRarity, legendaryBlingRarity };
+        GameObject[][] pools = { commonBling, epicBling, legendaryBling };
+
+        Bling[] result = new Bling[howMany];
+
         for (int i = 0; i < howMany; i++)
         {
             int rarityIndex = PickByChance(rarityOptions);
-            GameObject[] blingPool = rarityIndex switch
-            {
-                1 => epicBling,
-                2 => legendaryBling,
-                _ => commonBling
-            };
+            GameObject[] blingPool = pools[rarityIndex];
+            BlingRarity rarity = rarities[rarityIndex];
 
             if (blingPool == null || blingPool.Length == 0) continue;
 
-            int idx = Random.Range(0, blingPool.Length);
-            var prefab = blingPool[idx];
+            int[] availableIndices = new int[blingPool.Length];
+            for (int j = 0; j < blingPool.Length; j++)
+                availableIndices[j] = j;
+
+            int randomSlot = Random.Range(0, blingPool.Length);
+            int selectedIdx = availableIndices[randomSlot];
+
+            var prefab = blingPool[selectedIdx];
             var instance = Instantiate(prefab);
             var comp = instance.AddComponent<Bling>();
 
-            float costMultiplier = rarityIndex switch
-            {
-                1 => epicBlingRarity.costMultiplier,
-                2 => legendaryBlingRarity.costMultiplier,
-                _ => commonBlingRarity.costMultiplier
-            };
-            comp.SetCost(Mathf.FloorToInt(baseBlingCost * costMultiplier));
-            comp.rarity = rarityIndex switch
-            {
-                1 => "epic",
-                2 => "legendary",
-                _ => "common"
-            };
-
-            comp.materialProperties = GetRandomMaterial();
-
+            AssignAttributesTo(comp, rarity);
             result[i] = comp;
         }
 
@@ -400,4 +609,46 @@ public class PartsManager : MonoBehaviour
         blings.AddRange(result);
         return result;
     }
+
+    /// <summary>
+    /// Preview stat distribution without creating parts (for editor testing)
+    /// </summary>
+    public (int spin, int resistance, string archetype, bool isLucky) PreviewStatGeneration(PartStatRanges ranges)
+    {
+        var distribution = GetDistributionFor(ranges);
+        var archetype = GetRandomArchetype();
+        bool isLucky = IsLuckyRoll();
+        
+        int baseSpin = SampleFromRange(ranges.spinRange, distribution);
+        int baseResist = SampleFromRangeExcluding(ranges.resistRange, distribution, baseSpin, minStatDifference);
+        
+        float spinMult = archetype.spinIsPrimary ? archetype.GetPrimaryMultiplier() : archetype.GetSecondaryMultiplier();
+        float resistMult = archetype.spinIsPrimary ? archetype.GetSecondaryMultiplier() : archetype.GetPrimaryMultiplier();
+        
+        int finalSpin = RoundToIncrement(baseSpin * spinMult);
+        int finalResist = RoundToIncrement(baseResist * resistMult);
+        
+        if (isLucky)
+        {
+            finalSpin = RoundToIncrement(finalSpin * luckyRollBonus);
+            finalResist = RoundToIncrement(finalResist * luckyRollBonus);
+        }
+        
+        return (
+            Mathf.Clamp(ApplyNoise(finalSpin), 1, (int)maxStatValue),
+            Mathf.Clamp(ApplyNoise(finalResist), 1, (int)maxStatValue),
+            archetype.name,
+            isLucky
+        );
+    }
+
+    /// <summary>
+    /// Get current stat ranges for editor display
+    /// </summary>
+    public PartStatRanges GetCrownStats() => crownStats;
+    public PartStatRanges GetLinkStats() => linkStats;
+    public PartStatRanges GetDriverStats() => driverStats;
+    public PartStatRanges GetBlingStats() => blingStats;
+
+    #endregion
 }

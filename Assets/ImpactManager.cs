@@ -1,35 +1,239 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using SmallHedge.SoundManager;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
+
+/// <summary>
+/// Advanced Impact Manager with combo system, randomness, and extensive tweaking options.
+/// </summary>
 public class ImpactManager : MonoBehaviour
 {
     public static ImpactManager Instance;
 
-    [Header("Impact Settings")]
-    [SerializeField] float baseImpactForce = 10f;
-    [SerializeField] float spinInfluence = 0.5f;
-    [SerializeField] float massInfluence = 0.3f;
-    [SerializeField] float resistanceReduction = 0.2f;
-    [SerializeField] float verticalBoostFactor = 0.15f;
-    [SerializeField] float minimumForce = 1f;
-    [SerializeField] float maximumForce = 50f;
-    [SerializeField] float forceMultiplier = 1f;
-    [SerializeField] float damageMultiplier = 1f;
+    #region Enums & Structs
+    
+    public enum ImpactIntensity { Light, Normal, Heavy, Critical }
+    
+    [Serializable]
+    public class ImpactProfile
+    {
+        public string profileName = "Default";
+        [Range(0f, 100f)] public float baseForce = 10f;
+        [Range(0f, 2f)] public float spinInfluence = 0.5f;
+        [Range(0f, 1f)] public float massInfluence = 0.3f;
+        [Range(0f, 1f)] public float resistanceReduction = 0.2f;
+        [Range(0f, 0.5f)] public float verticalBoostFactor = 0.15f;
+        
+        public ImpactProfile Clone()
+        {
+            return new ImpactProfile
+            {
+                profileName = profileName + " (Copy)",
+                baseForce = baseForce,
+                spinInfluence = spinInfluence,
+                massInfluence = massInfluence,
+                resistanceReduction = resistanceReduction,
+                verticalBoostFactor = verticalBoostFactor
+            };
+        }
+    }
 
-    // [Header("Sound Pitch")]
-    // [SerializeField] float impactPitchIncrease = 0.1f;
-    // [SerializeField] float minPitch = 1f;
-    // [SerializeField] float maxPitch = 2f;
-    // [SerializeField] float pitchResetThreshold = 2f;
+    [Serializable]
+    public class RandomnessSettings
+    {
+        [Header("Force Randomness")]
+        [Tooltip("Enable random variation in force calculations")]
+        public bool enableForceRandomness = true;
+        [Range(0f, 0.5f), Tooltip("How much the force can randomly vary (0-50%)")]
+        public float forceVariation = 0.15f;
+        
+        [Header("Direction Randomness")]
+        [Tooltip("Enable random scatter in impact direction")]
+        public bool enableDirectionRandomness = true;
+        [Range(0f, 30f), Tooltip("Maximum angle deviation from true impact direction")]
+        public float directionScatterAngle = 5f;
+        
+        [Header("Critical Hits")]
+        [Tooltip("Enable random critical hit chance")]
+        public bool enableCriticalHits = true;
+        [Range(0f, 1f), Tooltip("Base chance for critical hit (0-100%)")]
+        public float criticalHitChance = 0.1f;
+        [Range(1f, 5f), Tooltip("Damage multiplier on critical hit")]
+        public float criticalHitMultiplier = 2f;
+        
+        [Header("Glancing Blows")]
+        [Tooltip("Enable chance for reduced damage glancing blows")]
+        public bool enableGlancingBlows = true;
+        [Range(0f, 1f), Tooltip("Chance for a glancing blow")]
+        public float glancingBlowChance = 0.1f;
+        [Range(0f, 1f), Tooltip("Damage multiplier on glancing blow")]
+        public float glancingBlowMultiplier = 0.5f;
+    }
 
-    [Header("Cooldown")]
-    [SerializeField] float impactCooldownDuration = 0.2f;
+    [Serializable]
+    public class ComboSettings
+    {
+        [Tooltip("Enable combo system for consecutive hits")]
+        public bool enableComboSystem = true;
+        [Range(0.5f, 5f), Tooltip("Time window to chain combos")]
+        public float comboTimeWindow = 1.5f;
+        [Range(1, 20), Tooltip("Maximum combo multiplier achievable")]
+        public int maxComboCount = 10;
+        [Range(0f, 0.5f), Tooltip("Force bonus per combo level")]
+        public float comboForceBonus = 0.1f;
+        [Range(0f, 0.5f), Tooltip("Damage bonus per combo level")]
+        public float comboDamageBonus = 0.15f;
+        
+        [Header("Combo Effects")]
+        public bool enableComboShakeEscalation = true;
+        [Range(0f, 2f)] public float comboShakeMultiplier = 0.1f;
+        public bool enableComboPitchEscalation = true;
+        [Range(0f, 0.2f)] public float comboPitchIncrease = 0.05f;
+    }
+
+    [Serializable]
+    public class EffectsSettings
+    {
+        [Header("Camera Effects")]
+        public bool enableFreezeFrame = true;
+        [Range(0f, 0.5f)] public float freezeFrameDuration = 0.1f;
+        public bool enableScreenShake = true;
+        [Range(0f, 1f)] public float baseShakeDuration = 0.2f;
+        [Range(0f, 20f)] public float baseShakeMagnitude = 5f;
+        
+        [Header("Audio")]
+        public bool enableImpactSound = true;
+        [Range(0f, 1f)] public float baseVolume = 0.7f;
+        [Range(0.5f, 1.5f)] public float minPitch = 0.9f;
+        [Range(0.5f, 1.5f)] public float maxPitch = 1.1f;
+        
+        [Header("Particles")]
+        public bool enableParticles = true;
+        public bool scaleParticlesWithForce = true;
+        [Range(0.5f, 3f)] public float particleScaleMultiplier = 1f;
+        
+        [Header("Intensity Thresholds")]
+        [Tooltip("Force threshold for Light impacts")]
+        public float lightThreshold = 10f;
+        [Tooltip("Force threshold for Normal impacts")]
+        public float normalThreshold = 25f;
+        [Tooltip("Force threshold for Heavy impacts")]
+        public float heavyThreshold = 40f;
+    }
+
+    [Serializable]
+    public class AdvancedPhysicsSettings
+    {
+        [Header("Angular Momentum")]
+        [Tooltip("Enable spin-based torque application")]
+        public bool enableAngularImpact = true;
+        [Range(0f, 2f)] public float torqueMultiplier = 0.5f;
+        
+        [Header("Bounce")]
+        [Tooltip("Apply additional bounce on impact")]
+        public bool enableBounce = true;
+        [Range(0f, 1f)] public float bounceCoefficient = 0.3f;
+        
+        [Header("Momentum Conservation")]
+        [Tooltip("How much momentum is conserved (1 = elastic, 0 = inelastic)")]
+        [Range(0f, 1f)] public float elasticity = 0.7f;
+        
+        [Header("Knockback Scaling")]
+        public AnimationCurve knockbackCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+        [Range(0f, 2f)] public float knockbackScaleMultiplier = 1f;
+    }
+
+    [Serializable]
+    public class ImpactEvent
+    {
+        public float timestamp;
+        public Vector3 position;
+        public float force;
+        public ImpactIntensity intensity;
+        public bool wasCritical;
+        public bool wasGlancing;
+        public int comboCount;
+    }
+
+    #endregion
+
+    #region Serialized Fields
+
+    [Header("═══ IMPACT PROFILES ═══")]
+    [SerializeField] private int activeProfileIndex = 0;
+    [SerializeField] private List<ImpactProfile> impactProfiles = new List<ImpactProfile>
+    {
+        new ImpactProfile { profileName = "Default" },
+        new ImpactProfile { profileName = "Aggressive", baseForce = 15f, spinInfluence = 0.8f },
+        new ImpactProfile { profileName = "Defensive", baseForce = 8f, resistanceReduction = 0.1f }
+    };
+
+    [Header("═══ CORE SETTINGS ═══")]
+    [SerializeField, Range(1f, 100f)] private float minimumForce = 1f;
+    [SerializeField, Range(1f, 9999f)] private float maximumForce = 50f;
+    [SerializeField, Range(1f, 100f)] private float forceMultiplier = 1f;
+    [SerializeField, Range(0.001f, 3f)] private float damageMultiplier = 1f;
+    [SerializeField, Range(0.01f, 1f)] private float impactCooldownDuration = 0.2f;
+
+    [Header("═══ RANDOMNESS ═══")]
+    [SerializeField] private RandomnessSettings randomness = new RandomnessSettings();
+
+    [Header("═══ COMBO SYSTEM ═══")]
+    [SerializeField] private ComboSettings combo = new ComboSettings();
+
+    [Header("═══ EFFECTS ═══")]
+    [SerializeField] private EffectsSettings effects = new EffectsSettings();
+
+    [Header("═══ ADVANCED PHYSICS ═══")]
+    [SerializeField] private AdvancedPhysicsSettings physics = new AdvancedPhysicsSettings();
+
+    [Header("═══ DEBUG ═══")]
+    [SerializeField] private bool debugMode = false;
+    [SerializeField] private bool logImpactDetails = false;
+    [SerializeField] private int maxEventHistory = 50;
+
+    #endregion
+
+    #region Runtime State
 
     private bool hasImpact = false;
-    // private float currentPitch = 1f;
-    // private float lastPitchResetTime = 0f;
+    private int currentCombo = 0;
+    private float lastImpactTime = 0f;
+    private float currentPitch = 1f;
+    
+    // Statistics
+    private int totalImpacts = 0;
+    private int criticalHits = 0;
+    private int glancingBlows = 0;
+    private int maxComboAchieved = 0;
+    private float totalDamageDealt = 0f;
+    private List<ImpactEvent> impactHistory = new List<ImpactEvent>();
+
+    // Public accessors for editor
+    public int TotalImpacts => totalImpacts;
+    public int CriticalHits => criticalHits;
+    public int GlancingBlows => glancingBlows;
+    public int MaxComboAchieved => maxComboAchieved;
+    public float TotalDamageDealt => totalDamageDealt;
+    public int CurrentCombo => currentCombo;
+    public List<ImpactEvent> ImpactHistory => impactHistory;
+    public ImpactProfile ActiveProfile => impactProfiles.Count > activeProfileIndex ? impactProfiles[activeProfileIndex] : null;
+    public List<ImpactProfile> Profiles => impactProfiles;
+    public int ActiveProfileIndex { get => activeProfileIndex; set => activeProfileIndex = Mathf.Clamp(value, 0, impactProfiles.Count - 1); }
+    public RandomnessSettings Randomness => randomness;
+    public ComboSettings Combo => combo;
+    public EffectsSettings Effects => effects;
+    public AdvancedPhysicsSettings Physics => physics;
+
+    #endregion
+
+    #region Unity Callbacks
 
     private void Awake()
     {
@@ -43,16 +247,35 @@ public class ImpactManager : MonoBehaviour
         }
     }
 
+    private void Update()
+    {
+        // Decay combo if time window exceeded
+        if (combo.enableComboSystem && currentCombo > 0)
+        {
+            if (Time.time - lastImpactTime > combo.comboTimeWindow)
+            {
+                if (debugMode) Debug.Log($"[ImpactManager] Combo ended at {currentCombo}x");
+                currentCombo = 0;
+                currentPitch = effects.minPitch;
+            }
+        }
+    }
+
+    #endregion
+
+    #region Public Methods
+
     public void CreateImpact(Vector3 position, List<BeyMovement> beyMovements)
     {
         if (hasImpact) return;
         if (beyMovements.Count != 2)
         {
-            Debug.LogWarning("ImpactManager expects exactly 2 BeyMovements for collision.");
+            Debug.LogWarning("[ImpactManager] Expects exactly 2 BeyMovements for collision.");
             return;
         }
 
         hasImpact = true;
+        totalImpacts++;
 
         BeyMovement bey1 = beyMovements[0];
         BeyMovement bey2 = beyMovements[1];
@@ -62,113 +285,1136 @@ public class ImpactManager : MonoBehaviour
 
         if (rb1 == null || rb2 == null)
         {
-            Debug.LogError("One or both Beys are missing Rigidbody components.");
+            Debug.LogError("[ImpactManager] One or both Beys are missing Rigidbody components.");
             hasImpact = false;
             return;
         }
 
-        // Calculate impact direction from bey1 to bey2
-        Vector3 impactDirection = (rb2.position - rb1.position).normalized;
+        // Update combo
+        UpdateCombo();
 
-        // Calculate forces for each bey
-        float force1ToBey2 = CalculateImpactForce(bey1, bey2);
-        float force2ToBey1 = CalculateImpactForce(bey2, bey1);
+        // Calculate impact direction with optional randomness
+        Vector3 impactDirection = CalculateImpactDirection(rb1.position, rb2.position);
 
-        // Apply forces (opposite directions)
-        rb1.linearVelocity += force2ToBey1 * Time.fixedDeltaTime * -impactDirection;
-        rb2.linearVelocity += force1ToBey2 * Time.fixedDeltaTime * impactDirection;
+        // Calculate forces with all modifiers
+        var (force1ToBey2, hitInfo1) = CalculateImpactForce(bey1, bey2);
+        var (force2ToBey1, hitInfo2) = CalculateImpactForce(bey2, bey1);
 
-        // Add vertical boost based on current downward velocity
-        float verticalBoost1 = CalculateVerticalBoost(rb1);
-        float verticalBoost2 = CalculateVerticalBoost(rb2);
+        // Apply forces with physics settings
+        ApplyImpactForces(rb1, rb2, impactDirection, force1ToBey2, force2ToBey1);
 
-        rb1.linearVelocity += Vector3.up * verticalBoost1;
-        rb2.linearVelocity += Vector3.up * verticalBoost2;
+        // Apply vertical boost
+        ApplyVerticalBoost(rb1, rb2);
 
-        // Transfer spin based on collision
-        float spinTransfer1 = bey1.getCurrentSpin * bey1.getSpinTransferRatio;
-        float spinTransfer2 = bey2.getCurrentSpin * bey2.getSpinTransferRatio;
+        // Apply angular momentum if enabled
+        if (physics.enableAngularImpact)
+        {
+            ApplyAngularImpact(rb1, rb2, bey1, bey2, impactDirection);
+        }
 
-        bey1.AddSpin(spinTransfer1);
-        bey2.AddSpin(spinTransfer2);
+        // Transfer spin
+        TransferSpin(bey1, bey2);
 
-        // Effects and audio
-        CameraController.Instance.FreezeFrame(0.1f);
-        CameraController.Instance.Shake(0.2f, 5f);
-        ParticleEffectManager.Instance.PlayEffect(position, ParticleEffectType.Impact);
-        
-        // Update pitch based on consecutive impacts
-        // UpdateImpactPitch();
-        SoundManager.PlaySound(SoundType.BeyHit, null, 0.7f);
+        // Determine impact intensity
+        float maxForce = Mathf.Max(force1ToBey2, force2ToBey1);
+        ImpactIntensity intensity = DetermineIntensity(maxForce);
+
+        // Apply effects based on intensity
+        ApplyEffects(position, intensity, maxForce, hitInfo1.wasCritical || hitInfo2.wasCritical);
+
+        // Record event
+        RecordImpactEvent(position, maxForce, intensity, hitInfo1.wasCritical || hitInfo2.wasCritical, 
+                          hitInfo1.wasGlancing || hitInfo2.wasGlancing);
+
+        if (logImpactDetails)
+        {
+            LogImpactDetails(position, force1ToBey2, force2ToBey1, intensity, hitInfo1, hitInfo2);
+        }
+
         StartCoroutine(ImpactCooldown());
     }
 
-    private float CalculateImpactForce(BeyMovement attacker, BeyMovement defender)
+    public void ResetStatistics()
     {
-        // Base impact force
-        float force = baseImpactForce;
+        totalImpacts = 0;
+        criticalHits = 0;
+        glancingBlows = 0;
+        maxComboAchieved = 0;
+        totalDamageDealt = 0f;
+        currentCombo = 0;
+        impactHistory.Clear();
+    }
+
+    public void AddProfile(ImpactProfile profile)
+    {
+        impactProfiles.Add(profile);
+    }
+
+    public void RemoveProfile(int index)
+    {
+        if (impactProfiles.Count > 1 && index >= 0 && index < impactProfiles.Count)
+        {
+            impactProfiles.RemoveAt(index);
+            if (activeProfileIndex >= impactProfiles.Count)
+                activeProfileIndex = impactProfiles.Count - 1;
+        }
+    }
+
+    #endregion
+
+    #region Private Methods
+
+    private void UpdateCombo()
+    {
+        if (!combo.enableComboSystem) return;
+
+        if (Time.time - lastImpactTime <= combo.comboTimeWindow)
+        {
+            currentCombo = Mathf.Min(currentCombo + 1, combo.maxComboCount);
+            if (currentCombo > maxComboAchieved)
+                maxComboAchieved = currentCombo;
+        }
+        else
+        {
+            currentCombo = 1;
+        }
+
+        lastImpactTime = Time.time;
+        
+        if (debugMode && currentCombo > 1)
+            Debug.Log($"[ImpactManager] Combo: {currentCombo}x");
+    }
+
+    private Vector3 CalculateImpactDirection(Vector3 pos1, Vector3 pos2)
+    {
+        Vector3 baseDirection = (pos2 - pos1).normalized;
+
+        if (randomness.enableDirectionRandomness && randomness.directionScatterAngle > 0f)
+        {
+            // Add random scatter to direction
+            float scatterX = Random.Range(-randomness.directionScatterAngle, randomness.directionScatterAngle);
+            float scatterY = Random.Range(-randomness.directionScatterAngle, randomness.directionScatterAngle);
+            Quaternion scatter = Quaternion.Euler(scatterX, scatterY, 0f);
+            baseDirection = scatter * baseDirection;
+        }
+
+        return baseDirection.normalized;
+    }
+
+    private (float force, HitInfo hitInfo) CalculateImpactForce(BeyMovement attacker, BeyMovement defender)
+    {
+        ImpactProfile profile = ActiveProfile ?? new ImpactProfile();
+        HitInfo hitInfo = new HitInfo();
+
+        // Base impact force from profile
+        float force = profile.baseForce;
 
         // Velocity contribution
         force += attacker.GetRigidbody.linearVelocity.magnitude * 2f;
 
-        // Weight decreases force - heavier attacker = less force
-        float weightFactor = 1f / (1f + attacker.getWeight * massInfluence);
+        // Weight factor
+        float weightFactor = 1f / (1f + attacker.getWeight * profile.massInfluence);
         force *= weightFactor;
 
-        // Spin adds to force - higher spin = more force
-        float spinBonus = attacker.getCurrentSpin * spinInfluence;
+        // Spin bonus
+        float spinBonus = attacker.getCurrentSpin * profile.spinInfluence;
         force += spinBonus;
 
-        // Clamp force between min and max
+        // Combo bonus
+        if (combo.enableComboSystem && currentCombo > 1)
+        {
+            force *= (1f + (currentCombo - 1) * combo.comboForceBonus);
+        }
+
+        // Apply randomness
+        if (randomness.enableForceRandomness)
+        {
+            float variation = Random.Range(-randomness.forceVariation, randomness.forceVariation);
+            force *= (1f + variation);
+        }
+
+        // Check for critical hit
+        if (randomness.enableCriticalHits && Random.value < randomness.criticalHitChance)
+        {
+            force *= randomness.criticalHitMultiplier;
+            hitInfo.wasCritical = true;
+            criticalHits++;
+            if (debugMode) Debug.Log("[ImpactManager] CRITICAL HIT!");
+        }
+        // Check for glancing blow (only if not critical)
+        else if (randomness.enableGlancingBlows && Random.value < randomness.glancingBlowChance)
+        {
+            force *= randomness.glancingBlowMultiplier;
+            hitInfo.wasGlancing = true;
+            glancingBlows++;
+            if (debugMode) Debug.Log("[ImpactManager] Glancing blow...");
+        }
+
+        // Apply knockback curve
+        float normalizedForce = Mathf.InverseLerp(minimumForce, maximumForce, force);
+        float curveMultiplier = physics.knockbackCurve.Evaluate(normalizedForce);
+        force *= curveMultiplier * physics.knockbackScaleMultiplier;
+
+        // Clamp force
         force = Mathf.Clamp(force * forceMultiplier, minimumForce, maximumForce);
 
-        // Calculate damage: force + spin bonus (spin adds to both force AND damage)
+        // Calculate damage
+        float damageForce = force;
+        if (combo.enableComboSystem && currentCombo > 1)
+        {
+            damageForce *= (1f + (currentCombo - 1) * combo.comboDamageBonus);
+        }
+
+        // Resistance calculation
+        float resist = Mathf.Max(0f, 51f - (defender.getCurrentResistance * profile.resistanceReduction));
+        float finalDamage = damageForce * resist * damageMultiplier;
         
-        // Resistance decreases damage taken - higher defender resistance = less damage
-        float resist = Mathf.Max(0f, 51f - (defender.getCurrentResistance * resistanceReduction));
-        float finalDamage = force * resist * damageMultiplier;
+        if (hitInfo.wasCritical) finalDamage *= 1.5f; // Extra damage on crits
+        if (hitInfo.wasGlancing) finalDamage *= 0.5f; // Reduced damage on glancing
+
+        totalDamageDealt += finalDamage;
 
         // Apply damage
         float remainingShield = defender.TakeDamage(finalDamage);
         if (remainingShield < 0f)
         {
-            // CameraController.Instance.Shake(0.3f, 10f, 0f);
-            SoundManager.PlaySound(SoundType.BeyShieldBreak, null, 0.7f);
+            SoundManager.PlaySound(SoundType.BeyShieldBreak, null, effects.baseVolume);
         }
-        return force;
+
+        hitInfo.force = force;
+        hitInfo.damage = finalDamage;
+        return (force, hitInfo);
     }
 
-    private float CalculateVerticalBoost(Rigidbody rb)
+    private void ApplyImpactForces(Rigidbody rb1, Rigidbody rb2, Vector3 direction, float force1, float force2)
     {
-        // If moving downward, add vertical boost to launch upward
+        // Apply elasticity
+        float elasticForce1 = force1 * physics.elasticity;
+        float elasticForce2 = force2 * physics.elasticity;
+
+        rb1.linearVelocity += elasticForce2 * Time.fixedDeltaTime * -direction;
+        rb2.linearVelocity += elasticForce1 * Time.fixedDeltaTime * direction;
+
+        // Apply bounce if enabled
+        if (physics.enableBounce)
+        {
+            Vector3 bounce1 = Vector3.Reflect(rb1.linearVelocity.normalized, direction) * physics.bounceCoefficient;
+            Vector3 bounce2 = Vector3.Reflect(rb2.linearVelocity.normalized, -direction) * physics.bounceCoefficient;
+            rb1.linearVelocity += bounce1;
+            rb2.linearVelocity += bounce2;
+        }
+    }
+
+    private void ApplyVerticalBoost(Rigidbody rb1, Rigidbody rb2)
+    {
+        ImpactProfile profile = ActiveProfile ?? new ImpactProfile();
+        
+        float boost1 = CalculateVerticalBoost(rb1, profile.verticalBoostFactor);
+        float boost2 = CalculateVerticalBoost(rb2, profile.verticalBoostFactor);
+
+        rb1.linearVelocity += Vector3.up * boost1;
+        rb2.linearVelocity += Vector3.up * boost2;
+    }
+
+    private float CalculateVerticalBoost(Rigidbody rb, float factor)
+    {
         if (rb.linearVelocity.y < 0)
         {
-            return Mathf.Abs(rb.linearVelocity.y) * verticalBoostFactor;
+            return Mathf.Abs(rb.linearVelocity.y) * factor;
         }
         return 0f;
     }
 
-    IEnumerator ImpactCooldown()
+    private void ApplyAngularImpact(Rigidbody rb1, Rigidbody rb2, BeyMovement bey1, BeyMovement bey2, Vector3 direction)
+    {
+        // Apply torque based on spin difference
+        float spinDiff = bey1.getCurrentSpin - bey2.getCurrentSpin;
+        Vector3 torqueAxis = Vector3.Cross(direction, Vector3.up);
+        
+        rb1.AddTorque(torqueAxis * spinDiff * physics.torqueMultiplier, ForceMode.Impulse);
+        rb2.AddTorque(-torqueAxis * spinDiff * physics.torqueMultiplier, ForceMode.Impulse);
+    }
+
+    private void TransferSpin(BeyMovement bey1, BeyMovement bey2)
+    {
+        float spinTransfer1 = bey1.getCurrentSpin * bey1.getSpinTransferRatio;
+        float spinTransfer2 = bey2.getCurrentSpin * bey2.getSpinTransferRatio;
+
+        bey1.AddSpin(spinTransfer1);
+        bey2.AddSpin(spinTransfer2);
+    }
+
+    private ImpactIntensity DetermineIntensity(float force)
+    {
+        if (force >= effects.heavyThreshold) return ImpactIntensity.Critical;
+        if (force >= effects.normalThreshold) return ImpactIntensity.Heavy;
+        if (force >= effects.lightThreshold) return ImpactIntensity.Normal;
+        return ImpactIntensity.Light;
+    }
+
+    private void ApplyEffects(Vector3 position, ImpactIntensity intensity, float force, bool wasCritical)
+    {
+        // Freeze frame
+        if (effects.enableFreezeFrame)
+        {
+            float freezeDuration = effects.freezeFrameDuration;
+            if (wasCritical) freezeDuration *= 1.5f;
+            if (intensity == ImpactIntensity.Critical) freezeDuration *= 1.3f;
+            CameraController.Instance.FreezeFrame(freezeDuration);
+        }
+
+        // Screen shake
+        if (effects.enableScreenShake)
+        {
+            float shakeDuration = effects.baseShakeDuration;
+            float shakeMagnitude = effects.baseShakeMagnitude;
+            
+            // Scale by intensity
+            switch (intensity)
+            {
+                case ImpactIntensity.Light:
+                    shakeMagnitude *= 0.5f;
+                    break;
+                case ImpactIntensity.Heavy:
+                    shakeMagnitude *= 1.5f;
+                    shakeDuration *= 1.2f;
+                    break;
+                case ImpactIntensity.Critical:
+                    shakeMagnitude *= 2f;
+                    shakeDuration *= 1.5f;
+                    break;
+            }
+
+            // Combo escalation
+            if (combo.enableComboShakeEscalation && currentCombo > 1)
+            {
+                shakeMagnitude *= (1f + (currentCombo - 1) * combo.comboShakeMultiplier);
+            }
+
+            if (wasCritical)
+            {
+                shakeMagnitude *= 1.5f;
+                shakeDuration *= 1.3f;
+            }
+
+            CameraController.Instance.Shake(shakeDuration, shakeMagnitude);
+        }
+
+        // Particles
+        if (effects.enableParticles)
+        {
+            ParticleEffectManager.Instance.PlayEffect(position, ParticleEffectType.Impact);
+        }
+
+        // Audio
+        if (effects.enableImpactSound)
+        {
+            // Calculate pitch with randomness and combo
+            float pitch = Random.Range(effects.minPitch, effects.maxPitch);
+            
+            if (combo.enableComboPitchEscalation && currentCombo > 1)
+            {
+                currentPitch = Mathf.Min(currentPitch + combo.comboPitchIncrease, effects.maxPitch);
+                pitch = currentPitch;
+            }
+
+            float volume = effects.baseVolume;
+            if (wasCritical) volume = Mathf.Min(1f, volume * 1.3f);
+            
+            SoundManager.PlaySound(SoundType.BeyHit, null, volume);
+        }
+    }
+
+    private void RecordImpactEvent(Vector3 position, float force, ImpactIntensity intensity, bool wasCritical, bool wasGlancing)
+    {
+        var impactEvent = new ImpactEvent
+        {
+            timestamp = Time.time,
+            position = position,
+            force = force,
+            intensity = intensity,
+            wasCritical = wasCritical,
+            wasGlancing = wasGlancing,
+            comboCount = currentCombo
+        };
+
+        impactHistory.Add(impactEvent);
+        
+        // Trim history if too long
+        while (impactHistory.Count > maxEventHistory)
+        {
+            impactHistory.RemoveAt(0);
+        }
+    }
+
+    private void LogImpactDetails(Vector3 position, float force1, float force2, ImpactIntensity intensity, HitInfo hit1, HitInfo hit2)
+    {
+        string critText = (hit1.wasCritical || hit2.wasCritical) ? " [CRITICAL]" : "";
+        string glanceText = (hit1.wasGlancing || hit2.wasGlancing) ? " [GLANCING]" : "";
+        Debug.Log($"[ImpactManager] Impact at {position:F2}{critText}{glanceText}\n" +
+                  $"  Forces: {force1:F2} / {force2:F2} | Intensity: {intensity} | Combo: {currentCombo}x");
+    }
+
+    private IEnumerator ImpactCooldown()
     {
         yield return new WaitForSeconds(impactCooldownDuration);
         hasImpact = false;
     }
 
-    // private void UpdateImpactPitch()
-    // {
-    //     // Check if pitch reset threshold has been exceeded
-    //     if (Time.time - lastPitchResetTime > pitchResetThreshold)
-    //     {
-    //         // Reset pitch to minPitch and start fresh
-    //         currentPitch = minPitch;
-    //         lastPitchResetTime = Time.time;
-    //     }
-    //     else
-    //     {
-    //         // Increase pitch with each consecutive impact
-    //         currentPitch += impactPitchIncrease;
-    //     }
-    //     // Clamp pitch to max value
-    //     currentPitch = Mathf.Clamp(currentPitch, minPitch, maxPitch);
-    // }
+    private struct HitInfo
+    {
+        public bool wasCritical;
+        public bool wasGlancing;
+        public float force;
+        public float damage;
+    }
+
+    #endregion
 }
+
+#if UNITY_EDITOR
+[CustomEditor(typeof(ImpactManager))]
+public class ImpactManagerEditor : Editor
+{
+    private ImpactManager manager;
+    
+    // Foldout states
+    private bool showProfiles = true;
+    private bool showCoreSettings = true;
+    private bool showRandomness = true;
+    private bool showCombo = true;
+    private bool showEffects = true;
+    private bool showPhysics = true;
+    private bool showDebug = true;
+    private bool showStatistics = false;
+    private bool showHistory = false;
+    private bool showTestingTools = false;
+    
+    // Styles
+    private GUIStyle headerStyle;
+    private GUIStyle boxStyle;
+    private GUIStyle statsLabelStyle;
+    private GUIStyle criticalStyle;
+    
+    // Colors
+    private readonly Color profileColor = new Color(0.4f, 0.7f, 1f);
+    private readonly Color randomnessColor = new Color(0.9f, 0.5f, 0.9f);
+    private readonly Color comboColor = new Color(1f, 0.8f, 0.2f);
+    private readonly Color effectsColor = new Color(0.5f, 1f, 0.5f);
+    private readonly Color physicsColor = new Color(1f, 0.5f, 0.3f);
+    private readonly Color statsColor = new Color(0.3f, 0.9f, 0.9f);
+    
+    private Vector2 historyScrollPos;
+
+    private void OnEnable()
+    {
+        manager = (ImpactManager)target;
+    }
+
+    private void InitStyles()
+    {
+        if (headerStyle == null)
+        {
+            headerStyle = new GUIStyle(EditorStyles.boldLabel)
+            {
+                fontSize = 13,
+                alignment = TextAnchor.MiddleLeft,
+                richText = true
+            };
+        }
+        
+        if (boxStyle == null)
+        {
+            boxStyle = new GUIStyle("box")
+            {
+                padding = new RectOffset(10, 10, 10, 10),
+                margin = new RectOffset(0, 0, 5, 5)
+            };
+        }
+
+        if (statsLabelStyle == null)
+        {
+            statsLabelStyle = new GUIStyle(EditorStyles.label)
+            {
+                fontSize = 11,
+                richText = true
+            };
+        }
+
+        if (criticalStyle == null)
+        {
+            criticalStyle = new GUIStyle(EditorStyles.boldLabel)
+            {
+                fontSize = 12,
+                alignment = TextAnchor.MiddleCenter
+            };
+            criticalStyle.normal.textColor = Color.yellow;
+        }
+    }
+
+    public override void OnInspectorGUI()
+    {
+        InitStyles();
+        serializedObject.Update();
+
+        DrawHeader();
+        EditorGUILayout.Space(5);
+
+        // Profile Section
+        DrawProfileSection();
+        EditorGUILayout.Space(5);
+
+        // Core Settings
+        DrawCoreSettingsSection();
+        EditorGUILayout.Space(5);
+
+        // Randomness
+        DrawRandomnessSection();
+        EditorGUILayout.Space(5);
+
+        // Combo
+        DrawComboSection();
+        EditorGUILayout.Space(5);
+
+        // Effects
+        DrawEffectsSection();
+        EditorGUILayout.Space(5);
+
+        // Physics
+        DrawPhysicsSection();
+        EditorGUILayout.Space(5);
+
+        // Debug & Statistics
+        DrawDebugSection();
+        EditorGUILayout.Space(5);
+
+        // Testing Tools
+        DrawTestingSection();
+
+        serializedObject.ApplyModifiedProperties();
+    }
+
+    private void DrawHeader()
+    {
+        EditorGUILayout.BeginVertical(boxStyle);
+        
+        GUIStyle titleStyle = new GUIStyle(EditorStyles.boldLabel)
+        {
+            fontSize = 18,
+            alignment = TextAnchor.MiddleCenter
+        };
+        titleStyle.normal.textColor = new Color(1f, 0.6f, 0.2f);
+        
+        EditorGUILayout.LabelField("⚡ IMPACT MANAGER ⚡", titleStyle);
+        
+        EditorGUILayout.Space(5);
+        
+        // Quick stats bar
+        if (Application.isPlaying && manager != null)
+        {
+            EditorGUILayout.BeginHorizontal();
+            GUILayout.FlexibleSpace();
+            
+            GUIStyle quickStatStyle = new GUIStyle(EditorStyles.miniLabel) { richText = true };
+            EditorGUILayout.LabelField($"<color=#88ff88>Impacts: {manager.TotalImpacts}</color>", quickStatStyle, GUILayout.Width(80));
+            EditorGUILayout.LabelField($"<color=#ffff44>Combo: {manager.CurrentCombo}x</color>", quickStatStyle, GUILayout.Width(70));
+            EditorGUILayout.LabelField($"<color=#ff8888>Crits: {manager.CriticalHits}</color>", quickStatStyle, GUILayout.Width(60));
+            
+            GUILayout.FlexibleSpace();
+            EditorGUILayout.EndHorizontal();
+        }
+        
+        EditorGUILayout.EndVertical();
+    }
+
+    private void DrawProfileSection()
+    {
+        DrawSectionHeader("🎯 IMPACT PROFILES", ref showProfiles, profileColor);
+        
+        if (showProfiles)
+        {
+            EditorGUILayout.BeginVertical(boxStyle);
+            
+            var profiles = manager.Profiles;
+            var profileNames = new string[profiles.Count];
+            for (int i = 0; i < profiles.Count; i++)
+                profileNames[i] = profiles[i].profileName;
+
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("Active Profile:", GUILayout.Width(100));
+            
+            int newIndex = EditorGUILayout.Popup(manager.ActiveProfileIndex, profileNames);
+            if (newIndex != manager.ActiveProfileIndex)
+            {
+                Undo.RecordObject(manager, "Change Active Profile");
+                manager.ActiveProfileIndex = newIndex;
+            }
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.Space(5);
+
+            // Profile details
+            var activeProfile = manager.ActiveProfile;
+            if (activeProfile != null)
+            {
+                EditorGUI.BeginChangeCheck();
+                
+                EditorGUILayout.BeginVertical("helpbox");
+                activeProfile.profileName = EditorGUILayout.TextField("Name", activeProfile.profileName);
+                activeProfile.baseForce = EditorGUILayout.Slider("Base Force", activeProfile.baseForce, 0f, 100f);
+                activeProfile.spinInfluence = EditorGUILayout.Slider("Spin Influence", activeProfile.spinInfluence, 0f, 2f);
+                activeProfile.massInfluence = EditorGUILayout.Slider("Mass Influence", activeProfile.massInfluence, 0f, 1f);
+                activeProfile.resistanceReduction = EditorGUILayout.Slider("Resistance Reduction", activeProfile.resistanceReduction, 0f, 1f);
+                activeProfile.verticalBoostFactor = EditorGUILayout.Slider("Vertical Boost", activeProfile.verticalBoostFactor, 0f, 0.5f);
+                EditorGUILayout.EndVertical();
+
+                if (EditorGUI.EndChangeCheck())
+                {
+                    EditorUtility.SetDirty(manager);
+                }
+            }
+
+            EditorGUILayout.Space(5);
+            EditorGUILayout.BeginHorizontal();
+            
+            if (GUILayout.Button("➕ Add Profile", GUILayout.Height(25)))
+            {
+                Undo.RecordObject(manager, "Add Impact Profile");
+                manager.AddProfile(new ImpactManager.ImpactProfile { profileName = "New Profile" });
+            }
+            
+            EditorGUI.BeginDisabledGroup(profiles.Count <= 1);
+            if (GUILayout.Button("🗑️ Remove Current", GUILayout.Height(25)))
+            {
+                Undo.RecordObject(manager, "Remove Impact Profile");
+                manager.RemoveProfile(manager.ActiveProfileIndex);
+            }
+            EditorGUI.EndDisabledGroup();
+            
+            if (GUILayout.Button("📋 Duplicate", GUILayout.Height(25)))
+            {
+                Undo.RecordObject(manager, "Duplicate Impact Profile");
+                manager.AddProfile(activeProfile.Clone());
+            }
+            
+            EditorGUILayout.EndHorizontal();
+            
+            EditorGUILayout.EndVertical();
+        }
+    }
+
+    private void DrawCoreSettingsSection()
+    {
+        DrawSectionHeader("⚙️ CORE SETTINGS", ref showCoreSettings, Color.white);
+        
+        if (showCoreSettings)
+        {
+            EditorGUILayout.BeginVertical(boxStyle);
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("minimumForce"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("maximumForce"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("forceMultiplier"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("damageMultiplier"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("impactCooldownDuration"));
+            EditorGUILayout.EndVertical();
+        }
+    }
+
+    private void DrawRandomnessSection()
+    {
+        DrawSectionHeader("🎲 RANDOMNESS", ref showRandomness, randomnessColor);
+        
+        if (showRandomness)
+        {
+            EditorGUILayout.BeginVertical(boxStyle);
+            
+            var randomness = serializedObject.FindProperty("randomness");
+            
+            // Force Randomness
+            EditorGUILayout.LabelField("Force Variation", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(randomness.FindPropertyRelative("enableForceRandomness"), new GUIContent("Enable"));
+            if (manager.Randomness.enableForceRandomness)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(randomness.FindPropertyRelative("forceVariation"), new GUIContent("Variation %"));
+                DrawVariationPreview(manager.Randomness.forceVariation);
+                EditorGUI.indentLevel--;
+            }
+            
+            EditorGUILayout.Space(5);
+            
+            // Direction Randomness
+            EditorGUILayout.LabelField("Direction Scatter", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(randomness.FindPropertyRelative("enableDirectionRandomness"), new GUIContent("Enable"));
+            if (manager.Randomness.enableDirectionRandomness)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(randomness.FindPropertyRelative("directionScatterAngle"), new GUIContent("Scatter Angle"));
+                EditorGUI.indentLevel--;
+            }
+            
+            EditorGUILayout.Space(5);
+            
+            // Critical Hits
+            EditorGUILayout.LabelField("💥 Critical Hits", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(randomness.FindPropertyRelative("enableCriticalHits"), new GUIContent("Enable"));
+            if (manager.Randomness.enableCriticalHits)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(randomness.FindPropertyRelative("criticalHitChance"), new GUIContent("Chance"));
+                EditorGUILayout.PropertyField(randomness.FindPropertyRelative("criticalHitMultiplier"), new GUIContent("Multiplier"));
+                DrawChanceBar(manager.Randomness.criticalHitChance, Color.yellow, "Crit Chance");
+                EditorGUI.indentLevel--;
+            }
+            
+            EditorGUILayout.Space(5);
+            
+            // Glancing Blows
+            EditorGUILayout.LabelField("↘️ Glancing Blows", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(randomness.FindPropertyRelative("enableGlancingBlows"), new GUIContent("Enable"));
+            if (manager.Randomness.enableGlancingBlows)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(randomness.FindPropertyRelative("glancingBlowChance"), new GUIContent("Chance"));
+                EditorGUILayout.PropertyField(randomness.FindPropertyRelative("glancingBlowMultiplier"), new GUIContent("Multiplier"));
+                DrawChanceBar(manager.Randomness.glancingBlowChance, Color.gray, "Glance Chance");
+                EditorGUI.indentLevel--;
+            }
+            
+            EditorGUILayout.EndVertical();
+        }
+    }
+
+    private void DrawComboSection()
+    {
+        DrawSectionHeader("🔥 COMBO SYSTEM", ref showCombo, comboColor);
+        
+        if (showCombo)
+        {
+            EditorGUILayout.BeginVertical(boxStyle);
+            
+            var combo = serializedObject.FindProperty("combo");
+            
+            EditorGUILayout.PropertyField(combo.FindPropertyRelative("enableComboSystem"), new GUIContent("Enable Combo System"));
+            
+            if (manager.Combo.enableComboSystem)
+            {
+                EditorGUILayout.Space(5);
+                EditorGUILayout.PropertyField(combo.FindPropertyRelative("comboTimeWindow"), new GUIContent("Time Window (s)"));
+                EditorGUILayout.PropertyField(combo.FindPropertyRelative("maxComboCount"), new GUIContent("Max Combo"));
+                EditorGUILayout.PropertyField(combo.FindPropertyRelative("comboForceBonus"), new GUIContent("Force Bonus/Level"));
+                EditorGUILayout.PropertyField(combo.FindPropertyRelative("comboDamageBonus"), new GUIContent("Damage Bonus/Level"));
+                
+                EditorGUILayout.Space(5);
+                EditorGUILayout.LabelField("Combo Effects", EditorStyles.boldLabel);
+                EditorGUILayout.PropertyField(combo.FindPropertyRelative("enableComboShakeEscalation"), new GUIContent("Shake Escalation"));
+                if (manager.Combo.enableComboShakeEscalation)
+                {
+                    EditorGUI.indentLevel++;
+                    EditorGUILayout.PropertyField(combo.FindPropertyRelative("comboShakeMultiplier"));
+                    EditorGUI.indentLevel--;
+                }
+                
+                EditorGUILayout.PropertyField(combo.FindPropertyRelative("enableComboPitchEscalation"), new GUIContent("Pitch Escalation"));
+                if (manager.Combo.enableComboPitchEscalation)
+                {
+                    EditorGUI.indentLevel++;
+                    EditorGUILayout.PropertyField(combo.FindPropertyRelative("comboPitchIncrease"));
+                    EditorGUI.indentLevel--;
+                }
+                
+                // Combo multiplier preview
+                EditorGUILayout.Space(5);
+                DrawComboPreview();
+            }
+            
+            EditorGUILayout.EndVertical();
+        }
+    }
+
+    private void DrawEffectsSection()
+    {
+        DrawSectionHeader("✨ EFFECTS", ref showEffects, effectsColor);
+        
+        if (showEffects)
+        {
+            EditorGUILayout.BeginVertical(boxStyle);
+            
+            var effects = serializedObject.FindProperty("effects");
+            
+            // Camera Effects
+            EditorGUILayout.LabelField("📷 Camera", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(effects.FindPropertyRelative("enableFreezeFrame"));
+            if (manager.Effects.enableFreezeFrame)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(effects.FindPropertyRelative("freezeFrameDuration"));
+                EditorGUI.indentLevel--;
+            }
+            EditorGUILayout.PropertyField(effects.FindPropertyRelative("enableScreenShake"));
+            if (manager.Effects.enableScreenShake)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(effects.FindPropertyRelative("baseShakeDuration"));
+                EditorGUILayout.PropertyField(effects.FindPropertyRelative("baseShakeMagnitude"));
+                EditorGUI.indentLevel--;
+            }
+            
+            EditorGUILayout.Space(5);
+            
+            // Audio
+            EditorGUILayout.LabelField("🔊 Audio", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(effects.FindPropertyRelative("enableImpactSound"));
+            if (manager.Effects.enableImpactSound)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(effects.FindPropertyRelative("baseVolume"));
+                EditorGUILayout.PropertyField(effects.FindPropertyRelative("minPitch"));
+                EditorGUILayout.PropertyField(effects.FindPropertyRelative("maxPitch"));
+                EditorGUI.indentLevel--;
+            }
+            
+            EditorGUILayout.Space(5);
+            
+            // Particles
+            EditorGUILayout.LabelField("💫 Particles", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(effects.FindPropertyRelative("enableParticles"));
+            if (manager.Effects.enableParticles)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(effects.FindPropertyRelative("scaleParticlesWithForce"));
+                EditorGUILayout.PropertyField(effects.FindPropertyRelative("particleScaleMultiplier"));
+                EditorGUI.indentLevel--;
+            }
+            
+            EditorGUILayout.Space(5);
+            
+            // Intensity Thresholds
+            EditorGUILayout.LabelField("📊 Intensity Thresholds", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(effects.FindPropertyRelative("lightThreshold"));
+            EditorGUILayout.PropertyField(effects.FindPropertyRelative("normalThreshold"));
+            EditorGUILayout.PropertyField(effects.FindPropertyRelative("heavyThreshold"));
+            
+            DrawIntensityVisualizer();
+            
+            EditorGUILayout.EndVertical();
+        }
+    }
+
+    private void DrawPhysicsSection()
+    {
+        DrawSectionHeader("🎱 ADVANCED PHYSICS", ref showPhysics, physicsColor);
+        
+        if (showPhysics)
+        {
+            EditorGUILayout.BeginVertical(boxStyle);
+            
+            var physics = serializedObject.FindProperty("physics");
+            
+            // Angular Momentum
+            EditorGUILayout.LabelField("🌀 Angular Momentum", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(physics.FindPropertyRelative("enableAngularImpact"));
+            if (manager.Physics.enableAngularImpact)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(physics.FindPropertyRelative("torqueMultiplier"));
+                EditorGUI.indentLevel--;
+            }
+            
+            EditorGUILayout.Space(5);
+            
+            // Bounce
+            EditorGUILayout.LabelField("⚾ Bounce", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(physics.FindPropertyRelative("enableBounce"));
+            if (manager.Physics.enableBounce)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUILayout.PropertyField(physics.FindPropertyRelative("bounceCoefficient"));
+                EditorGUI.indentLevel--;
+            }
+            
+            EditorGUILayout.Space(5);
+            
+            // Elasticity
+            EditorGUILayout.LabelField("🧲 Momentum Conservation", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(physics.FindPropertyRelative("elasticity"), new GUIContent("Elasticity (0=Inelastic, 1=Elastic)"));
+            
+            EditorGUILayout.Space(5);
+            
+            // Knockback Curve
+            EditorGUILayout.LabelField("📈 Knockback Scaling", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(physics.FindPropertyRelative("knockbackCurve"), new GUIContent("Force Curve"));
+            EditorGUILayout.PropertyField(physics.FindPropertyRelative("knockbackScaleMultiplier"));
+            
+            EditorGUILayout.EndVertical();
+        }
+    }
+
+    private void DrawDebugSection()
+    {
+        DrawSectionHeader("🐛 DEBUG & STATISTICS", ref showDebug, statsColor);
+        
+        if (showDebug)
+        {
+            EditorGUILayout.BeginVertical(boxStyle);
+            
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("debugMode"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("logImpactDetails"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("maxEventHistory"));
+            
+            EditorGUILayout.Space(10);
+            
+            // Statistics
+            showStatistics = EditorGUILayout.Foldout(showStatistics, "📊 Live Statistics", true);
+            if (showStatistics && Application.isPlaying)
+            {
+                EditorGUILayout.BeginVertical("helpbox");
+                
+                EditorGUILayout.LabelField($"Total Impacts: <color=#88ff88>{manager.TotalImpacts}</color>", statsLabelStyle);
+                EditorGUILayout.LabelField($"Critical Hits: <color=#ffff44>{manager.CriticalHits}</color> ({(manager.TotalImpacts > 0 ? (manager.CriticalHits * 100f / manager.TotalImpacts).ToString("F1") : "0")}%)", statsLabelStyle);
+                EditorGUILayout.LabelField($"Glancing Blows: <color=#888888>{manager.GlancingBlows}</color> ({(manager.TotalImpacts > 0 ? (manager.GlancingBlows * 100f / manager.TotalImpacts).ToString("F1") : "0")}%)", statsLabelStyle);
+                EditorGUILayout.LabelField($"Current Combo: <color=#ff8844>{manager.CurrentCombo}x</color>", statsLabelStyle);
+                EditorGUILayout.LabelField($"Max Combo: <color=#ff4444>{manager.MaxComboAchieved}x</color>", statsLabelStyle);
+                EditorGUILayout.LabelField($"Total Damage: <color=#ff6666>{manager.TotalDamageDealt:F0}</color>", statsLabelStyle);
+                
+                EditorGUILayout.Space(5);
+                
+                if (GUILayout.Button("Reset Statistics", GUILayout.Height(25)))
+                {
+                    manager.ResetStatistics();
+                }
+                
+                EditorGUILayout.EndVertical();
+            }
+            else if (!Application.isPlaying)
+            {
+                EditorGUILayout.HelpBox("Statistics available during Play Mode", MessageType.Info);
+            }
+            
+            // Impact History
+            showHistory = EditorGUILayout.Foldout(showHistory, "📜 Impact History", true);
+            if (showHistory && Application.isPlaying && manager.ImpactHistory.Count > 0)
+            {
+                EditorGUILayout.BeginVertical("helpbox");
+                
+                historyScrollPos = EditorGUILayout.BeginScrollView(historyScrollPos, GUILayout.MaxHeight(150));
+                
+                for (int i = manager.ImpactHistory.Count - 1; i >= Mathf.Max(0, manager.ImpactHistory.Count - 10); i--)
+                {
+                    var evt = manager.ImpactHistory[i];
+                    string critMark = evt.wasCritical ? " 💥" : "";
+                    string glanceMark = evt.wasGlancing ? " ↘️" : "";
+                    string comboMark = evt.comboCount > 1 ? $" ({evt.comboCount}x)" : "";
+                    
+                    EditorGUILayout.LabelField($"[{evt.timestamp:F2}s] {evt.intensity}{critMark}{glanceMark}{comboMark} - Force: {evt.force:F1}", EditorStyles.miniLabel);
+                }
+                
+                EditorGUILayout.EndScrollView();
+                EditorGUILayout.EndVertical();
+            }
+            
+            EditorGUILayout.EndVertical();
+        }
+    }
+
+    private void DrawTestingSection()
+    {
+        DrawSectionHeader("🧪 TESTING TOOLS", ref showTestingTools, new Color(0.8f, 0.6f, 1f));
+        
+        if (showTestingTools)
+        {
+            EditorGUILayout.BeginVertical(boxStyle);
+            
+            if (!Application.isPlaying)
+            {
+                EditorGUILayout.HelpBox("Testing tools available during Play Mode", MessageType.Info);
+            }
+            else
+            {
+                EditorGUILayout.LabelField("Simulate Impacts", EditorStyles.boldLabel);
+                
+                EditorGUILayout.BeginHorizontal();
+                
+                if (GUILayout.Button("Simulate 10 Impacts", GUILayout.Height(30)))
+                {
+                    for (int i = 0; i < 10; i++)
+                    {
+                        SimulateRandomImpact();
+                    }
+                }
+                
+                if (GUILayout.Button("Simulate 100 Impacts", GUILayout.Height(30)))
+                {
+                    for (int i = 0; i < 100; i++)
+                    {
+                        SimulateRandomImpact();
+                    }
+                }
+                
+                EditorGUILayout.EndHorizontal();
+                
+                EditorGUILayout.Space(5);
+                
+                // Randomness distribution test
+                if (GUILayout.Button("🎲 Test Randomness Distribution (1000 samples)", GUILayout.Height(30)))
+                {
+                    TestRandomnessDistribution();
+                }
+            }
+            
+            EditorGUILayout.EndVertical();
+        }
+    }
+
+    private void SimulateRandomImpact()
+    {
+        // This simulates impact statistics without actual GameObjects
+        // Just for testing purposes
+        manager.GetType().GetField("totalImpacts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            ?.SetValue(manager, manager.TotalImpacts + 1);
+        
+        if (manager.Randomness.enableCriticalHits && UnityEngine.Random.value < manager.Randomness.criticalHitChance)
+        {
+            manager.GetType().GetField("criticalHits", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                ?.SetValue(manager, manager.CriticalHits + 1);
+        }
+        else if (manager.Randomness.enableGlancingBlows && UnityEngine.Random.value < manager.Randomness.glancingBlowChance)
+        {
+            manager.GetType().GetField("glancingBlows", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                ?.SetValue(manager, manager.GlancingBlows + 1);
+        }
+    }
+
+    private void TestRandomnessDistribution()
+    {
+        int samples = 1000;
+        int crits = 0;
+        int glances = 0;
+        float totalVariation = 0f;
+        
+        for (int i = 0; i < samples; i++)
+        {
+            if (manager.Randomness.enableCriticalHits && UnityEngine.Random.value < manager.Randomness.criticalHitChance)
+                crits++;
+            else if (manager.Randomness.enableGlancingBlows && UnityEngine.Random.value < manager.Randomness.glancingBlowChance)
+                glances++;
+            
+            if (manager.Randomness.enableForceRandomness)
+                totalVariation += Mathf.Abs(UnityEngine.Random.Range(-manager.Randomness.forceVariation, manager.Randomness.forceVariation));
+        }
+        
+        Debug.Log($"[ImpactManager Test] {samples} samples:\n" +
+                  $"  Critical Hits: {crits} ({crits * 100f / samples:F1}% - Expected: {manager.Randomness.criticalHitChance * 100:F1}%)\n" +
+                  $"  Glancing Blows: {glances} ({glances * 100f / samples:F1}% - Expected: {manager.Randomness.glancingBlowChance * 100:F1}%)\n" +
+                  $"  Normal Hits: {samples - crits - glances} ({(samples - crits - glances) * 100f / samples:F1}%)\n" +
+                  $"  Avg Force Variation: {totalVariation / samples * 100:F2}%");
+    }
+
+    #region Helper Methods
+
+    private void DrawSectionHeader(string title, ref bool foldout, Color color)
+    {
+        Rect rect = EditorGUILayout.GetControlRect(false, 24);
+        
+        // Background
+        Color bgColor = color * 0.3f;
+        bgColor.a = 0.5f;
+        EditorGUI.DrawRect(rect, bgColor);
+        
+        // Border
+        Color borderColor = color * 0.8f;
+        EditorGUI.DrawRect(new Rect(rect.x, rect.y, 3, rect.height), borderColor);
+        
+        // Foldout
+        Rect foldoutRect = new Rect(rect.x + 5, rect.y + 2, rect.width - 10, rect.height - 4);
+        foldout = EditorGUI.Foldout(foldoutRect, foldout, title, true, headerStyle);
+    }
+
+    private void DrawVariationPreview(float variation)
+    {
+        Rect rect = EditorGUILayout.GetControlRect(false, 20);
+        rect = EditorGUI.IndentedRect(rect);
+        
+        float baseWidth = rect.width * 0.6f;
+        float variationWidth = baseWidth * variation;
+        
+        // Base bar
+        EditorGUI.DrawRect(new Rect(rect.x + (rect.width - baseWidth) / 2, rect.y + 5, baseWidth, 10), new Color(0.3f, 0.6f, 1f));
+        
+        // Variation range
+        EditorGUI.DrawRect(new Rect(rect.x + (rect.width - baseWidth) / 2 - variationWidth / 2, rect.y + 5, variationWidth / 2, 10), new Color(1f, 0.5f, 0.5f, 0.5f));
+        EditorGUI.DrawRect(new Rect(rect.x + (rect.width + baseWidth) / 2, rect.y + 5, variationWidth / 2, 10), new Color(0.5f, 1f, 0.5f, 0.5f));
+    }
+
+    private void DrawChanceBar(float chance, Color color, string label)
+    {
+        Rect rect = EditorGUILayout.GetControlRect(false, 20);
+        rect = EditorGUI.IndentedRect(rect);
+        
+        // Background
+        EditorGUI.DrawRect(rect, new Color(0.2f, 0.2f, 0.2f));
+        
+        // Fill
+        Rect fillRect = new Rect(rect.x, rect.y, rect.width * chance, rect.height);
+        EditorGUI.DrawRect(fillRect, color);
+        
+        // Label
+        GUI.Label(rect, $"  {label}: {chance * 100:F1}%", EditorStyles.miniLabel);
+    }
+
+    private void DrawComboPreview()
+    {
+        EditorGUILayout.LabelField("Combo Multiplier Preview:", EditorStyles.boldLabel);
+        
+        EditorGUILayout.BeginHorizontal();
+        
+        for (int i = 1; i <= Mathf.Min(5, manager.Combo.maxComboCount); i++)
+        {
+            float forceBonus = 1f + (i - 1) * manager.Combo.comboForceBonus;
+            float damageBonus = 1f + (i - 1) * manager.Combo.comboDamageBonus;
+            
+            EditorGUILayout.BeginVertical("helpbox", GUILayout.Width(60));
+            EditorGUILayout.LabelField($"{i}x", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField($"F: {forceBonus:F2}x", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField($"D: {damageBonus:F2}x", EditorStyles.miniLabel);
+            EditorGUILayout.EndVertical();
+        }
+        
+        if (manager.Combo.maxComboCount > 5)
+        {
+            EditorGUILayout.LabelField($"... up to {manager.Combo.maxComboCount}x", EditorStyles.miniLabel);
+        }
+        
+        EditorGUILayout.EndHorizontal();
+    }
+
+    private void DrawIntensityVisualizer()
+    {
+        EditorGUILayout.Space(5);
+        Rect rect = EditorGUILayout.GetControlRect(false, 30);
+        
+        float totalWidth = rect.width;
+        float lightW = manager.Effects.lightThreshold / manager.Effects.heavyThreshold * totalWidth * 0.5f;
+        float normalW = (manager.Effects.normalThreshold - manager.Effects.lightThreshold) / manager.Effects.heavyThreshold * totalWidth * 0.5f;
+        float heavyW = (manager.Effects.heavyThreshold - manager.Effects.normalThreshold) / manager.Effects.heavyThreshold * totalWidth * 0.5f;
+        float criticalW = totalWidth - lightW - normalW - heavyW;
+        
+        // Light
+        EditorGUI.DrawRect(new Rect(rect.x, rect.y, lightW, rect.height), new Color(0.5f, 0.8f, 0.5f));
+        GUI.Label(new Rect(rect.x, rect.y + 8, lightW, 14), "Light", EditorStyles.centeredGreyMiniLabel);
+        
+        // Normal
+        EditorGUI.DrawRect(new Rect(rect.x + lightW, rect.y, normalW, rect.height), new Color(0.8f, 0.8f, 0.3f));
+        GUI.Label(new Rect(rect.x + lightW, rect.y + 8, normalW, 14), "Normal", EditorStyles.centeredGreyMiniLabel);
+        
+        // Heavy
+        EditorGUI.DrawRect(new Rect(rect.x + lightW + normalW, rect.y, heavyW, rect.height), new Color(1f, 0.6f, 0.3f));
+        GUI.Label(new Rect(rect.x + lightW + normalW, rect.y + 8, heavyW, 14), "Heavy", EditorStyles.centeredGreyMiniLabel);
+        
+        // Critical
+        EditorGUI.DrawRect(new Rect(rect.x + lightW + normalW + heavyW, rect.y, criticalW, rect.height), new Color(1f, 0.3f, 0.3f));
+        GUI.Label(new Rect(rect.x + lightW + normalW + heavyW, rect.y + 8, criticalW, 14), "Critical", EditorStyles.centeredGreyMiniLabel);
+    }
+
+    #endregion
+}
+#endif

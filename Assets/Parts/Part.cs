@@ -10,10 +10,14 @@ public class Part : MonoBehaviour
     private int cost;
     private bool isBought;
     private bool isBroken;
+    private bool isLucky;
     
     public bool IsBroken => isBroken;
+    public bool IsLucky => isLucky;
     
     public void Break() => isBroken = true;
+    
+    public void SetIsLucky(bool lucky) => isLucky = lucky;
     
     [SerializeField] private List<MonoBehaviour> stickers = new List<MonoBehaviour>();
     [SerializeField] private HashSet<MonoBehaviour> stickerSet = new HashSet<MonoBehaviour>(); // For O(1) lookup
@@ -211,10 +215,8 @@ public class Bling: Part
         public MaterialType materialType;
         public Material material;
         public int additionalCost;
-        public float materialInfluence;
-        public float coinMultiplier;
         public int flatCoinBonus;
-        public bool hasLuckyChance;
+        public bool isLucky;
         public float weight;
         public ChanceOption chance;
     }

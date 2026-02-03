@@ -74,7 +74,7 @@ public class PlayerSpawnManager : MonoBehaviour
             selectedUI.isLinked = true;
             selectedUI.gameObject.SetActive(true);
             selectedUI.enabled = true;
-            selectedUI.isAI = false;
+            selectedUI.SetIsAI(false);
 
             // Use TryGetComponent to avoid creating temporary allocations from GetComponent
             if (playerInput.TryGetComponent<PlayerSelectController>(out var controller))
@@ -97,14 +97,14 @@ public class PlayerSpawnManager : MonoBehaviour
     public void DisableJoining()
     {
         playerInputManager.DisableJoining();
-        Debug.Log("Player joining disabled.");
+        // Debug.Log("Player joining disabled.");
     }
 
     // Call this method when you want to allow new players to join
     public void EnableJoining()
     {
         playerInputManager.EnableJoining();
-        Debug.Log("Player joining enabled.");
+        // Debug.Log("Player joining enabled.");
     }
     private PlayerSelectUI GetNextAvailablePlayerSelectUI()
     {
@@ -159,34 +159,66 @@ public class PlayerSpawnManager : MonoBehaviour
         return null;
     }
 
+    public void EnableNumOfAIPlayers(int numAI)
+    {
+        aiPlayerCount = numAI;
+        
+        // Solo game: make an AI if only a single real player is linked
+        int count = 0 ;
+        foreach (var ui in playerSelectUIs)
+        {
+            if (ui != null && !ui.isLinked)
+            {
+                if(count >= numAI)
+                    break;
+                ui.SetIsAI(true);
+                ui.enabled = true;
+                ui.setReady(true);
+                ui.gameObject.SetActive(true);
+                count++;
+            }
+        }
+    }
+
+    public void DisableAllAIPlayers()
+    {
+        aiPlayerCount = 0;
+
+        foreach (var ui in playerSelectUIs)
+        {
+            if (ui != null && ui.isAIPlayer)
+            {
+                ui.SetIsAI(false);
+                ui.enabled = false;
+                ui.setReady(false);
+                ui.gameObject.SetActive(false);
+            }
+        }
+    }
+
     public List<PlayerSelectUI> GetAllPlayerSelectUIs()
     {
-        List<PlayerSelectUI> linkedUIs = new List<PlayerSelectUI>();
+        List<PlayerSelectUI> allUIs = new List<PlayerSelectUI>();
+        foreach (var ui in playerSelectUIs)
+        {
+            if (ui != null)
+            {
+                allUIs.Add(ui);
+            }
+        }
+        return allUIs;
+    }
+
+    public List<PlayerSelectUI> GetAllActivePlayerSelectUIs()
+    {
+        List<PlayerSelectUI> allActiveUIs = new List<PlayerSelectUI>();
         foreach (var ui in playerSelectUIs)
         {
             if (ui != null && ui.isLinked)
             {
-                linkedUIs.Add(ui);
+                allActiveUIs.Add(ui);
             }
         }
-
-        // Solo game: make an AI if only a single real player is linked
-        if (linkedUIs.Count == 1 && playerSelectUIs.Count > 1)
-        {
-            var aiUI = playerSelectUIs[1];
-            if (aiUI != null)
-            {
-                aiUI.isAI = true;
-                aiUI.enabled = true;
-                aiUI.setReady(true);
-                aiUI.gameObject.SetActive(true);
-                linkedUIs.Add(aiUI); // add the AI
-                aiPlayerCount = 1;
-            }
-        } else
-        {
-            aiPlayerCount = 0;
-        }
-        return linkedUIs;
+        return allActiveUIs;
     }
 }

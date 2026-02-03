@@ -112,7 +112,12 @@ public class PlayerSelectUI : MonoBehaviour
 
     #region Public Properties
     public bool isLinked = false;
-    public bool isAI = false;
+    private bool isAI = false;
+    public bool isAIPlayer => isAI;
+    public void SetIsAI(bool ai)
+    {
+        isAI = ai;
+    }
     public bool IsReady() => isReady;
 
     bool isInitialized = false;
@@ -618,10 +623,10 @@ public class PlayerSelectUI : MonoBehaviour
             }
             // Last option selected
             isReady = true;
-            GameManager.Instance.CheckAllReady();
             readyIndicator.SetActive(true);
             gameTipText.text =Register.GetRandomTip();
             SoundManager.PlaySound(SoundType.UIReady, null, 0.5f);
+            GameManager.Instance.CheckAllReady();
         }
         else
         {

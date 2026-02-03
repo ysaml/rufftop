@@ -78,6 +78,8 @@ public class GameManager : MonoBehaviour
     private Coroutine gameStartCoroutine;
     private Coroutine characterSelectCoroutine;
     private Coroutine resetDelayCoroutine;
+
+    private List<PlayerSelectUI> playerSelectUIs = new();
     #endregion
 
     void Awake()
@@ -96,6 +98,7 @@ public class GameManager : MonoBehaviour
         // Set default timescale
         Time.timeScale = Mathf.Max(0f, defaultTimeScale);
         previousTimeScale = Time.timeScale;
+        playerSelectUIs = playerSpawnManager.GetAllPlayerSelectUIs();
     }
 
     #region Validation
@@ -248,25 +251,24 @@ public class GameManager : MonoBehaviour
             yield break;
         }
         
-        playerSpawnManager.DisableJoining();
         isChecking = true;
         
-        List<PlayerSelectUI> playerSelectUIs = playerSpawnManager.GetAllPlayerSelectUIs();
-        if (playerSelectUIs == null || playerSelectUIs.Count == 0)
+        List<PlayerSelectUI> activePlayers = playerSpawnManager.GetAllActivePlayerSelectUIs();
+        if (activePlayers == null || activePlayers.Count == 0)
         {
             Debug.LogWarning("GameManager: No players found to check!");
             isChecking = false;
-            playerSpawnManager.EnableJoining();
             yield break;
         }
         
         // Initial check - are all players ready?
-        if (!AreAllPlayersReady(playerSelectUIs))
+        if (!AreAllPlayersReady(activePlayers))
         {
             isChecking = false;
-            playerSpawnManager.EnableJoining();
             yield break;
         }
+        // Disable new player joining
+        playerSpawnManager.DisableJoining();
         
         // Start countdown
         float countDown = 0f;
@@ -278,9 +280,9 @@ public class GameManager : MonoBehaviour
             if (countDownImage != null) countDownImage.fillAmount = countDown / COUNTDOWN_DURATION;
             
             // Check if any player canceled
-            if (!AreAllPlayersReady(playerSelectUIs))
+            if (!AreAllPlayersReady(activePlayers))
             {
-                CancelCountdown(playerSelectUIs);
+                CancelCountdown(activePlayers);
                 yield break;
             }
             
@@ -291,13 +293,7 @@ public class GameManager : MonoBehaviour
         TransitionToState(GameStates.Loading);
         yield return _wait0_1;
         
-        if (countDownImage != null) countDownImage.gameObject.SetActive(false);
-        if (playerSelectUI != null) playerSelectUI.SetActive(false);
-        
-        foreach (var ui in playerSelectUIs)
-        {
-            if (ui != null) ui.InitializeBuild();
-        }
+
         
         if (gameStartCoroutine != null) StopCoroutine(gameStartCoroutine);
         gameStartCoroutine = StartCoroutine(StartGame());
@@ -336,6 +332,14 @@ public class GameManager : MonoBehaviour
 
     public IEnumerator StartGame()
     {
+        if (countDownImage != null) countDownImage.gameObject.SetActive(false);
+        if (playerSelectUI != null) playerSelectUI.SetActive(false);
+        List<PlayerSelectUI> activePlayers = playerSpawnManager.GetAllActivePlayerSelectUIs();
+        foreach (var ui in activePlayers)
+        {
+            if (ui != null) ui.InitializeBuild();
+        }
+
         TransitionToState(GameStates.InGame);
         
         if (abilityUI != null && playerSpawnManager != null)
@@ -379,8 +383,24 @@ public class GameManager : MonoBehaviour
     }
     #endregion
 
+
+    public void StartLocalMultiplayer()
+    {
+        CharacterSelect();
+    }
+
+    public void StartOnlineMultiplayer()
+    {
+        CharacterSelect();
+    }
+
+    public void StartSinglePlayer()
+    {
+        playerSpawnManager.EnableNumOfAIPlayers(1);
+        CharacterSelect();
+    }
     #region Character Selection
-    public void CharacterSelect()
+    private void CharacterSelect()
     {
         if (playerSelectUI != null) playerSelectUI.SetActive(true);
         TransitionToState(GameStates.PlayerSelect);

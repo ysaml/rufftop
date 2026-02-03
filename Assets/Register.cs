@@ -20,6 +20,8 @@ public static class Register
         int randomIndex = UnityEngine.Random.Range(0, tips.Length);
         return tips[randomIndex];
     }
+
+    public static GameMode CurrentGameMode { get;  set; } = GameMode.SinglePlayer;
 }
 
 public enum Rarity
@@ -29,4 +31,13 @@ public enum Rarity
     Rare,
     Epic,
     Legendary
+}
+
+public enum GameMode
+{
+    SinglePlayer,
+    LocalMultiplayer,
+    OnlineMultiplayer,
+    TimeAttack,
+    Survival
 }

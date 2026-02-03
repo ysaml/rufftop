@@ -12,10 +12,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed819007b94a29a41abac1abe47b49ff, type: 3}
   m_Name: Victory_Preset
   m_EditorClassIdentifier: 
-  positionOffset: {x: 0, y: 10, z: -15}
+  positionOffset: {x: 0, y: 40, z: -15}
   fixedPosition: {x: 0, y: 0, z: 0}
   useFixedPosition: 0
-  fixedRotation: {x: 30, y: 0, z: 0}
+  fixedRotation: {x: 0, y: 0, z: 0}
   lookAtTargets: 1
   smoothTime: 1
   rotationSpeed: 10
@@ -30,7 +30,7 @@ MonoBehaviour:
   enableOrbit: 1
   orbitSpeed: 40
   orbitRadius: 12
-  orbitHeight: 4
+  orbitHeight: 8
   orbitBobbing: 1
   bobAmplitude: 3
   bobFrequency: 0.5

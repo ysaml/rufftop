@@ -70,6 +70,7 @@ public class AdvancedCameraController : MonoBehaviour
     [SerializeField] private float boundsRadius = 15f;
     [SerializeField] private float outOfBoundsZoomOut = 5f;
     [SerializeField] private float outOfBoundsTrackSpeed = 0.15f;
+    [SerializeField] private float outOfBoundsTrackDuration = 3f;
     
     [Header("=== TRANSITIONS ===")]
     [SerializeField] private float defaultTransitionDuration = 0.5f;
@@ -142,6 +143,7 @@ public class AdvancedCameraController : MonoBehaviour
     // Out of bounds tracking
     private BeyMovement outOfBoundsTarget;
     private bool isTrackingOutOfBounds;
+    private float outOfBoundsTimer;
     
     // Victory
     private Transform victoryTarget;
@@ -493,6 +495,17 @@ public class AdvancedCameraController : MonoBehaviour
         if (outOfBoundsTarget == null || !isTrackingOutOfBounds)
         {
             SetState(CameraState.InGame);
+            return;
+        }
+        
+        // Update out of bounds timer
+        outOfBoundsTimer += Time.deltaTime;
+        
+        // Check if tracking duration has expired
+        if (outOfBoundsTimer >= outOfBoundsTrackDuration)
+        {
+            // Remove the target from tracking and transition back to in-game
+            RemoveOutOfBoundsTarget();
             return;
         }
         
@@ -885,6 +898,7 @@ public class AdvancedCameraController : MonoBehaviour
             {
                 outOfBoundsTarget = target;
                 isTrackingOutOfBounds = true;
+                outOfBoundsTimer = 0f; // Reset timer when starting to track
                 SetState(CameraState.OutOfBounds, CameraTransition.Snappy, 0.2f);
                 return;
             }
@@ -913,9 +927,38 @@ public class AdvancedCameraController : MonoBehaviour
             {
                 isTrackingOutOfBounds = false;
                 outOfBoundsTarget = null;
+                outOfBoundsTimer = 0f;
                 SetState(CameraState.InGame, CameraTransition.Smooth);
             }
         }
+    }
+    
+    /// <summary>
+    /// Removes the out of bounds target from tracking and transitions back to in-game state
+    /// </summary>
+    private void RemoveOutOfBoundsTarget()
+    {
+        if (outOfBoundsTarget.CurrentState != BeyState.Spinning)
+        {
+            // Remove the target from the targets list
+            if (targets.Contains(outOfBoundsTarget))
+            {
+                targets.Remove(outOfBoundsTarget);
+                
+                if (logStateChanges)
+                {
+                    Debug.Log($"[AdvancedCameraController] Removed out of bounds target: {outOfBoundsTarget.name} after {outOfBoundsTrackDuration}s");
+                }
+            }
+        }
+        
+        // Clean up out of bounds tracking
+        isTrackingOutOfBounds = false;
+        outOfBoundsTarget = null;
+        outOfBoundsTimer = 0f;
+        
+        // Transition back to in-game state
+        SetState(CameraState.InGame, CameraTransition.Smooth);
     }
     
     private void UpdateSecondaryCameras()

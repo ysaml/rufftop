@@ -36,6 +36,7 @@ public class GameManager : MonoBehaviour
         MainMenu,
         PlayerSelect,
         InGame,
+        Countdown,
         Paused,
         Loading
     }
@@ -340,10 +341,10 @@ public class GameManager : MonoBehaviour
         if (abilityUI != null && playerSpawnManager != null)
             abilityUI.ActivatePlayers(playerSpawnManager.GetCurrentPlayerCount);
         
-        if (CameraController.Instance != null) CameraController.Instance.StartFollow();
         if (bladeManager != null) bladeManager.StartSpin();
         // if (beyUI != null) beyUI.ResetCycle();
         
+        AdvancedCameraController.Instance.StartCountdown();
         if (countdownText != null)
         {
             countdownText.gameObject.SetActive(true);
@@ -357,8 +358,8 @@ public class GameManager : MonoBehaviour
             
             countdownText.text = "GO!";
             SoundManager.PlaySound(SoundType.GameStart, null, 1.2f);
+            AdvancedCameraController.Instance.StartFollow();
             OnCountdownComplete();
-            
             yield return _wait1_0;
             countdownText.gameObject.SetActive(false);
         }
@@ -383,6 +384,7 @@ public class GameManager : MonoBehaviour
     {
         if (playerSelectUI != null) playerSelectUI.SetActive(true);
         TransitionToState(GameStates.PlayerSelect);
+        AdvancedCameraController.Instance.SetState(CameraState.CharacterSelect);
     }
     #endregion
 
@@ -395,25 +397,25 @@ public class GameManager : MonoBehaviour
         if (playerSelectUIs == null || playerSelectUIs.Count == 0) return;
         
         int activePlayers = 0;
-        PlayerSelectUI lastStanding = null;
+        BeyMovement lastStanding = null;
         
         Slowdown(WINNER_SLOWDOWN_SCALE, WINNER_SLOWDOWN_DURATION);
-        
         foreach (var ui in playerSelectUIs)
         {
             if (ui != null && ui.GetMainBey() != null && ui.GetMainBey().CurrentState == BeyState.Spinning)
             {
                 activePlayers++;
-                lastStanding = ui;
+                lastStanding = ui.GetMainBey();
             }
         }
         
         if (activePlayers == 1 && lastStanding != null)
         {
             hasWinner = true;
-            lastStanding.GetMainBey().winner();
+            lastStanding.winner();
             SoundManager.PlaySound(SoundType.GameWinner, null, 0.7f);
             
+            AdvancedCameraController.Instance.TriggerVictory(lastStanding.transform);
             if (resetDelayCoroutine != null) StopCoroutine(resetDelayCoroutine);
             resetDelayCoroutine = StartCoroutine(ResetAfterDelay(WINNER_DELAY));
         }

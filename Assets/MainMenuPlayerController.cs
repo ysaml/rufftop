@@ -25,7 +25,6 @@ public class MainMenuPlayerController : MonoBehaviour
         
         if (targetUI != null)
         {
-            Debug.Log($"MainMenuPlayerController: Player {playerInput?.playerIndex} linked to MainMenuSelectUI");
         }
         else
         {

@@ -191,6 +191,17 @@ public class PartsManager : MonoBehaviour
     [Tooltip("Additional randomness in cost calculation (±%)")]
     [SerializeField, Range(0f, 30f)] private float costVariance = 10f;
 
+    [Header("=== RARITY SYSTEM ===")]
+    [Tooltip("Stat total thresholds for rarity assignment. Each threshold determines the minimum stat total for that rarity.")]
+    [SerializeField, Range(1, 30)] private int commonThreshold = 5;      // Common: 5+ total
+    [SerializeField, Range(10, 40)] private int uncommonThreshold = 15;  // Uncommon: 15+ total
+    [SerializeField, Range(20, 60)] private int rareThreshold = 30;      // Rare: 30+ total
+    [SerializeField, Range(30, 80)] private int epicThreshold = 50;      // Epic: 50+ total
+    [SerializeField, Range(50, 100)] private int legendaryThreshold = 75; // Legendary: 75+ total
+    
+    [Tooltip("Bonus rarity level for lucky rolls")]
+    [SerializeField, Range(0, 4)] private int luckyRarityBoost = 1;
+
     [Header("=== RANDOMNESS SETTINGS ===")]
     [Tooltip("Seed for reproducible results (0 = random each time)")]
     [SerializeField] private int randomSeed = 0;
@@ -290,6 +301,27 @@ public class PartsManager : MonoBehaviour
         return Random.value * 100f < luckyRollChance;
     }
 
+    private Rarity DetermineRarityFromStats(int spin, int resistance, bool isLucky)
+    {
+        int statTotal = spin + resistance;
+        
+        // Determine base rarity from stat total
+        Rarity baseRarity = statTotal >= legendaryThreshold ? Rarity.Legendary :
+                           statTotal >= epicThreshold ? Rarity.Epic :
+                           statTotal >= rareThreshold ? Rarity.Rare :
+                           statTotal >= uncommonThreshold ? Rarity.Uncommon :
+                           Rarity.Common;
+        
+        // Apply lucky bonus if applicable
+        if (isLucky && luckyRarityBoost > 0)
+        {
+            int rarityValue = (int)baseRarity + luckyRarityBoost;
+            baseRarity = (Rarity)Mathf.Clamp(rarityValue, 0, 4); // Clamp to valid rarity range
+        }
+        
+        return baseRarity;
+    }
+
     #endregion
 
     #region Archetype System
@@ -334,15 +366,13 @@ public class PartsManager : MonoBehaviour
     {
         float statTotal = spin + resistance;
         float statMultiplier = 1f + (statTotal * costPerStatPoint);
-        float materialBonus = material.weight + material.additionalCost;
         
-        float baseFinalCost = baseCost * statMultiplier + materialBonus;
+        float baseFinalCost = (baseCost * statMultiplier) + material.additionalCost;
         
         // Apply variance
         if (costVariance > 0)
         {
-            float variance = Random.Range(-costVariance, costVariance) / 100f;
-            baseFinalCost *= (1f + variance);
+            baseFinalCost *= 1f + Random.Range(-costVariance, costVariance) / 100f;
         }
         
         return Mathf.Max(1, Mathf.FloorToInt(baseFinalCost));
@@ -411,10 +441,15 @@ public class PartsManager : MonoBehaviour
         finalSpin = Mathf.Clamp(ApplyNoise(finalSpin), 5, (int)maxStatValue);
         finalResist = Mathf.Clamp(ApplyNoise(finalResist), 5, (int)maxStatValue);
         
+        // Determine rarity based on stats
+        Rarity partRarity = DetermineRarityFromStats(finalSpin, finalResist, isLucky);
+        
         // Assign to part
         part.spin = finalSpin;
         part.resistance = finalResist;
+        part.rarity = partRarity;
         part.SetIsLucky(isLucky);
+        part.SetLuckBonus(isLucky ? finalSpin + finalResist : 1f);
         part.materialProperties = GetRandomMaterial();
         
         if (part.materialProperties.material != null)
@@ -466,10 +501,14 @@ public class PartsManager : MonoBehaviour
         finalSpin = Mathf.Clamp(ApplyNoise(finalSpin), 1, (int)maxStatValue);
         finalResist = Mathf.Clamp(ApplyNoise(finalResist), 1, (int)maxStatValue);
         
+        // Determine rarity based on stats
+        Rarity partRarity = DetermineRarityFromStats(finalSpin, finalResist, isLucky);
+        
         comp.spin = finalSpin;
         comp.resistance = finalResist;
         comp.SetIsLucky(isLucky);
-        comp.rarity = rarity.name;
+        comp.SetLuckBonus(isLucky ? finalSpin + finalResist : 1f);   
+        comp.rarity = partRarity; // Use inherited Rarity field
         comp.materialProperties = GetRandomMaterial();
         
         comp.SetCost(Mathf.FloorToInt(baseBlingCost * rarity.costMultiplier));

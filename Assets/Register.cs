@@ -21,3 +21,12 @@ public static class Register
         return tips[randomIndex];
     }
 }
+
+public enum Rarity
+{
+    Common,
+    Uncommon,
+    Rare,
+    Epic,
+    Legendary
+}

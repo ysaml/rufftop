@@ -87,7 +87,7 @@ public class PlayerSpawnManager : MonoBehaviour
             }
             playerCount++;
             SoundManager.PlaySound(SoundType.PlayerJoin, null, 1f);
-            ToastManager.ShowToast($"Player {playerInput.playerIndex + 1} Joined!", ToastType.Success, 3f, ToastPosition.Top);
+            ToastManager.ShowToast($"Player {playerInput.playerIndex + 1} Joined!", ToastType.Success, 3f, ToastPosition.BottomRight);
         }
         else
         {

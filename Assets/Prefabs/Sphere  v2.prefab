@@ -19787,7 +19787,7 @@ MonoBehaviour:
   beyName: DefaultBey
   isAI: 0
   shieldBar: 50
-  shieldRegenRate: 1
+  shieldRegenRate: 2
   shieldRegenDelay: 1.5
   visualSpin: 1200
   initialSpin: 2000

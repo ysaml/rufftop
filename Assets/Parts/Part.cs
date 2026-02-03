@@ -3,21 +3,25 @@ using System.Collections.Generic;
 
 public class Part : MonoBehaviour
 {
+    public Rarity rarity;
     public float resistance;
     public float spin;
     public MaterialProperties materialProperties;
-
     private int cost;
     private bool isBought;
     private bool isBroken;
     private bool isLucky;
-    
+    private float luckBonus;
+
     public bool IsBroken => isBroken;
     public bool IsLucky => isLucky;
+    public float LuckBonus => luckBonus;
+    
     
     public void Break() => isBroken = true;
     
     public void SetIsLucky(bool lucky) => isLucky = lucky;
+    public void SetLuckBonus(float bonus) => luckBonus = bonus;
     
     [SerializeField] private List<MonoBehaviour> stickers = new List<MonoBehaviour>();
     [SerializeField] private HashSet<MonoBehaviour> stickerSet = new HashSet<MonoBehaviour>(); // For O(1) lookup
@@ -56,13 +60,13 @@ public class Part : MonoBehaviour
     /// Calculates resistance based on material type.
     /// Different materials provide different resistance multipliers.
     /// </summary>
-    public float GetResistance() => Mathf.FloorToInt(resistance * GetMaterialResistanceMultiplier(materialProperties.materialType));
+    public float GetResistance() => resistance;
 
     /// <summary>
     /// Calculates spin based on material type.
     /// Different materials provide different spin multipliers.
     /// </summary>
-    public float GetSpin() => Mathf.FloorToInt(spin * GetMaterialSpinMultiplier(materialProperties.materialType));
+    public float GetSpin() => spin;
 
     /// <summary>
     /// Returns the resistance multiplier for the given material type.
@@ -72,8 +76,6 @@ public class Part : MonoBehaviour
         MaterialType.steel => 1.3f,      // Heavy and durable - excellent resistance
         MaterialType.plastic => 0.6f,    // Lightweight and bouncy - reduced resistance
         MaterialType.gold => 1.0f,       // Neutral - balanced stats
-        MaterialType.chrome => 1.15f,    // Reinforced coating - increased resistance
-        MaterialType.foil => 0.9f,       // Reflective but thin - slightly reduced
         MaterialType.holo => 0.95f,      // Holographic coating - minimal impact
         MaterialType.glass => 0.2f,      // Fragile - very low resistance
         _ => 1.0f                        // Default multiplier for 'none'
@@ -87,8 +89,6 @@ public class Part : MonoBehaviour
         MaterialType.plastic => 1.2f,   // Lightweight bouncy - excellent spin
         MaterialType.steel => 0.5f,     // Heavy - reduced spin
         MaterialType.gold => 1.0f,       // Neutral - balanced stats
-        MaterialType.chrome => 1f,    // Smooth coating - slightly increased spin
-        MaterialType.foil => 1.2f,       // Reflective surface - increased spin
         MaterialType.holo => 1.5f,      // Holographic properties - good spin
         MaterialType.glass => 1.5f,     // Smooth and lightweight - excellent spin
         _ => 1.0f                        // Default multiplier for 'none'
@@ -130,49 +130,35 @@ public class Part : MonoBehaviour
         return materialType switch
         {
             MaterialType.plastic => new MaterialDescriptionData(
-                "Lightweight bouncy budget option.",
+                "lightweight bouncy budget option.",
                 new KeywordColor[] {
                     new KeywordColor("Lightweight", new Color(0.2f, 0.8f, 1f)),     // Cyan
                     new KeywordColor("Speed", new Color(0.2f, 0.8f, 1f))
                 }
             ),
             MaterialType.steel => new MaterialDescriptionData(
-                "Heavy-duty defense champion.",
+                "heavyweight.",
                 new KeywordColor[] {
                     new KeywordColor("Defense", new Color(0.8f, 0.2f, 0.2f)),       // Red
                     new KeywordColor("Heavy", new Color(0.8f, 0.2f, 0.2f))
                 }
             ),
             MaterialType.gold => new MaterialDescriptionData(
-                "Generates wealth after battles.",
+                "gives 50 coins after battles.",
                 new KeywordColor[] {
                     new KeywordColor("Coins", new Color(1f, 0.84f, 0f)),            // Gold
                     new KeywordColor("Wealth", new Color(1f, 0.84f, 0f))
                 }
             ),
-            MaterialType.chrome => new MaterialDescriptionData(
-                "Reflective surface causes critical hits.",
-                new KeywordColor[] {
-                    new KeywordColor("Critical", new Color(1f, 0.2f, 0.8f)),        // Magenta
-                    new KeywordColor("Sharp", new Color(1f, 0.2f, 0.8f))
-                }
-            ),
-            MaterialType.foil => new MaterialDescriptionData(
-                "Reflects damage back to attacker.",
-                new KeywordColor[] {
-                    new KeywordColor("Reflect", new Color(0.8f, 0.8f, 0.2f)),       // Yellow
-                    new KeywordColor("Defense", new Color(0.8f, 0.2f, 0.2f))
-                }
-            ),
             MaterialType.holo => new MaterialDescriptionData(
-                "Creates a decoy that confuses enemies.",
+                "reflective surface causes critical hits.",
                 new KeywordColor[] {
                     new KeywordColor("Decoy", new Color(0.6f, 0.2f, 0.8f)),         // Purple
                     new KeywordColor("Trickster", new Color(0.6f, 0.2f, 0.8f))
                 }
             ),
             MaterialType.glass => new MaterialDescriptionData(
-                "Fragile but incredibly nimble.",
+                "fragile but incredibly nimble.",
                 new KeywordColor[] {
                     new KeywordColor("Fragile", new Color(1f, 0.4f, 0.4f)),         // Light Red
                     new KeywordColor("Speed", new Color(0.2f, 0.8f, 1f))
@@ -206,7 +192,6 @@ public class Driver: Part
 }
 public class Bling: Part
 {
-    public string rarity;
 }
 
     [System.Serializable]
@@ -227,9 +212,7 @@ public class Bling: Part
         plastic, // lightweight bouncy cheap
         steel, // heavy and durable
         gold, // gives additional 3 gold after battle
-        chrome, // every hit has a 20% chance to critical
-        foil, // chance to reflect damage back to the attacker
-        holo, // creates a decoy on hit
+        holo, // every hit has a 20% chance to critical
         glass
     }
 

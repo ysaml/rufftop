@@ -86,7 +86,6 @@ public class MainMenuSelectUI : MonoBehaviour
         }
 
         linkedPlayer = player;
-        Debug.Log($"MainMenuSelectUI: Player {player.playerIndex} linked to main menu");
         
         // Visual feedback
         if (backgroundImage != null)
@@ -245,8 +244,6 @@ public class MainMenuSelectUI : MonoBehaviour
 
     private void StartGame()
     {
-        Debug.Log("Starting game...");
-        
         if (GameManager.Instance != null)
         {
             GameManager.Instance.CharacterSelect();

@@ -101,7 +101,6 @@ public class MainMenuController : MonoBehaviour
             LinkPlayerToMenu(playerInput);
         }
 
-        Debug.Log($"MainMenuController: Player {playerInput.playerIndex} joined. Total players: {activePlayers.Count}");
     }
 
     private void OnPlayerLeft(PlayerInput playerInput)

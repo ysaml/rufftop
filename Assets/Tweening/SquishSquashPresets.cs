@@ -9,7 +9,7 @@ public static class SquishSquashPresets
     public static SquishSquashTween Squash(Transform target, float duration = 0.1f)
     {
         return SquishSquashTweener.Create(target)
-            .To(new Vector3(2f, 0.5f, 1f), duration)
+            .To(new Vector3(2f, 0.5f, 2f), duration)
             .SetSquishType(SquishType.Uniform)
             .SetEasing(EasingFunctions.EaseOutQuad);
     }
@@ -18,7 +18,7 @@ public static class SquishSquashPresets
     public static SquishSquashTween Squish(Transform target, float duration = 0.1f)
     {
         return SquishSquashTweener.Create(target)
-            .To(new Vector3(0.5f, 1.3f, 1f), duration)
+            .To(new Vector3(0.5f, 2f, 0.5f), duration)
             .SetSquishType(SquishType.Uniform)
             .SetEasing(EasingFunctions.EaseOutQuad);
     }

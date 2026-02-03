@@ -389,42 +389,23 @@ public class PlayerSelectUI : MonoBehaviour
         var enabledOpts = GetEnabledOptions();
         int enabledCount = enabledOpts.Count;
 
-        float currentWeight = GetCurrentPartWeight();
-        float currentSpin = GetCurrentPartSpin();
-        float currentResistance = GetCurrentPartResistance();
-        int currentCost = 0;
+        float totalWeight = 0f;
+        float totalSpin = 0f;
+        float totalResistance = 0f;
         int totalCost = 0;
-
-        float otherWeight = 0f;
-        float otherSpin = 0f;
-        float otherResistance = 0f;
-        int otherCost = 0;
 
         for (int i = 0; i < enabledCount; i++)
         {
-            // avoid ContainsKey allocation by using TryGetValue
             selectedColsPerRow.TryGetValue(i, out int selCol);
             int rowLen = GetRowLength(i);
             if (rowLen <= 0) continue;
             selCol = Mathf.Clamp(selCol, 0, rowLen - 1);
 
-            if (i == row)
-            {
-                // current row cost will be used for the +/- display
-                currentCost += GetPartCostAt(i, selCol);
-                continue;
-            }
-
-            otherWeight += GetPartWeightAt(i, selCol);
-            otherSpin += GetPartSpinAt(i, selCol);
-            otherResistance += GetPartResistanceAt(i, selCol);
-            otherCost += GetPartCostAt(i, selCol);
+            totalWeight += GetPartWeightAt(i, selCol);
+            totalSpin += GetPartSpinAt(i, selCol);
+            totalResistance += GetPartResistanceAt(i, selCol);
+            totalCost += GetPartCostAt(i, selCol);
         }
-
-        float totalWeight = otherWeight + currentWeight;
-        float totalSpin = otherSpin + currentSpin;
-        float totalResistance = otherResistance + currentResistance;
-        totalCost = otherCost + currentCost;
 
         weightSlider.value = totalWeight;
         spinSlider.value = totalSpin;
@@ -632,7 +613,7 @@ public class PlayerSelectUI : MonoBehaviour
             else if(mainBey != null && mainBey.getCoins < totalCost)
             {
                 SoundManager.PlaySound(SoundType.UIError, null, 0.7f);
-                UpdateFinalInfoText("not enough coins!");
+                UpdateFinalInfoText("low coins!");
                 return;
             }
             // Last option selected
@@ -1252,7 +1233,7 @@ public class PlayerSelectUI : MonoBehaviour
         lastFinalInfoText = newText;
     }
 
-    public void ShowPartInfo(string partName, Part part)
+    public void ShowPartInfo(string partName, Part part, string extraInfo = "")
     {
         if (Popup == null || popupInfoText == null) return;
 
@@ -1260,7 +1241,8 @@ public class PlayerSelectUI : MonoBehaviour
         string description = part.GetFormattedMaterialDescription();
         
         string infoText = $"<b>{partName}</b> ({materialName})\n\n" +
-                         $"{description}\n\n";
+                         $"{description}\n\n" +
+                         $"{extraInfo}";
 
         popupInfoText.text = infoText;
         Popup.SetActive(true);
@@ -1272,62 +1254,38 @@ public class PlayerSelectUI : MonoBehaviour
             Popup.SetActive(false);
     }
 
-    public bool DisplayCrownInfo(Crown crown)
+    private bool DisplayPartInfo<T>(string partType, T part, TextMeshProUGUI displayText, GameObject errorIndicator) where T : Part
     {
-        if (crown == null) return false;
-        ShowPartInfo($"Crown {crown.materialProperties.materialType}", 
-                     crown);
-        if(crown.IsBroken)
+        if (part == null) return false;
+        
+        ShowPartInfo($"{part.materialProperties.materialType}", part, $"[{part.spin},{part.resistance}]"+(part.IsLucky ? $"\nluck bonus: {part.LuckBonus}" : ""));
+        
+        bool isBroken = part.IsBroken;
+        errorIndicator.SetActive(isBroken);
+        
+        if (isBroken)
         {
-            errorCrown.SetActive(true);
-            crownInfoText.text = $"crown (broken)";
-        } else
-        {
-            errorCrown.SetActive(false);
-            crownInfoText.text = $"crown ({crown.materialProperties.materialType})";
+            displayText.text = $"{partType.ToLower()} (broken)";
         }
-        return crown.IsBroken;
+        else
+        {
+            displayText.text = $"{(part.IsLucky ? "🍀" : "")}{partType.ToLower()} ({part.materialProperties.materialType})";
+        }
+        
+        return isBroken;
     }
 
-    public bool DisplayLinkInfo(Link link)
-    {
-        if (link == null) return false;
-        ShowPartInfo($"Link {link.materialProperties.materialType}", 
-                     link);
-        if(link.IsBroken)
-        {
-            errorLink.SetActive(true);
-            linkInfoText.text = $"link (broken)";
-        } else
-        {
-            errorLink.SetActive(false);
-            linkInfoText.text = $"link ({link.materialProperties.materialType})";
-        }
-        return link.IsBroken;
-    }
+    public bool DisplayCrownInfo(Crown crown) => DisplayPartInfo("Crown", crown, crownInfoText, errorCrown);
 
-    public bool DisplayDriverInfo(Driver driver)
-    {
-        if (driver == null) return false;
-        ShowPartInfo($"Driver {driver.materialProperties.materialType}", 
-                     driver);
-        if(driver.IsBroken)
-        {
-            errorDriver.SetActive(true);
-            driverInfoText.text = $"driver (broken)";
-        } else
-        {
-            errorDriver.SetActive(false);
-            driverInfoText.text = $"driver ({driver.materialProperties.materialType})";
-        }
-        return driver.IsBroken;
-    }
+    public bool DisplayLinkInfo(Link link) => DisplayPartInfo("Link", link, linkInfoText, errorLink);
+
+    public bool DisplayDriverInfo(Driver driver) => DisplayPartInfo("Driver", driver, driverInfoText, errorDriver);
 
     public bool DisplayBlingInfo(Bling bling)
     {
         if (bling == null) return false;
         ShowPartInfo($"Bling {bling.materialProperties.materialType}", 
-                     bling);
+                     bling, $"luck bonus: {bling.LuckBonus}");
         if(bling.IsBroken)
         {
             errorBling.SetActive(true);
@@ -1335,7 +1293,7 @@ public class PlayerSelectUI : MonoBehaviour
         } else
         {
             errorBling.SetActive(false);
-            blingInfoText.text = $"bling cost: {bling.GetCost()}\nrarity: {bling.rarity}";
+            blingInfoText.text = $"bling cost: {bling.GetCost()}\nrarity: {bling.rarity}\nluck bonus: {bling.LuckBonus}";
         }
         return bling.IsBroken;
     }

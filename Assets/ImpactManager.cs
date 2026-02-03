@@ -320,7 +320,7 @@ public class ImpactManager : MonoBehaviour
         ImpactIntensity intensity = DetermineIntensity(maxForce);
 
         // Apply effects based on intensity
-        ApplyEffects(position, intensity, maxForce, hitInfo1.wasCritical || hitInfo2.wasCritical);
+        ApplyEffects(bey1.transform, intensity, maxForce, hitInfo1.wasCritical || hitInfo2.wasCritical);
 
         // Record event
         RecordImpactEvent(position, maxForce, intensity, hitInfo1.wasCritical || hitInfo2.wasCritical, 
@@ -552,7 +552,7 @@ public class ImpactManager : MonoBehaviour
         return ImpactIntensity.Light;
     }
 
-    private void ApplyEffects(Vector3 position, ImpactIntensity intensity, float force, bool wasCritical)
+    private void ApplyEffects(Transform epicenter, ImpactIntensity intensity, float force, bool wasCritical)
     {
         // Freeze frame
         if (effects.enableFreezeFrame)
@@ -560,50 +560,30 @@ public class ImpactManager : MonoBehaviour
             float freezeDuration = effects.freezeFrameDuration;
             if (wasCritical) freezeDuration *= 1.5f;
             if (intensity == ImpactIntensity.Critical) freezeDuration *= 1.3f;
-            CameraController.Instance.FreezeFrame(freezeDuration);
+            AdvancedCameraController.Instance.FreezeFrame(freezeDuration);
+            // CameraController.Instance.FreezeFrame(freezeDuration);
         }
 
         // Screen shake
         if (effects.enableScreenShake)
         {
-            float shakeDuration = effects.baseShakeDuration;
-            float shakeMagnitude = effects.baseShakeMagnitude;
-            
-            // Scale by intensity
-            switch (intensity)
+            ShakeProfile shakeProfile = intensity switch
             {
-                case ImpactIntensity.Light:
-                    shakeMagnitude *= 0.5f;
-                    break;
-                case ImpactIntensity.Heavy:
-                    shakeMagnitude *= 1.5f;
-                    shakeDuration *= 1.2f;
-                    break;
-                case ImpactIntensity.Critical:
-                    shakeMagnitude *= 2f;
-                    shakeDuration *= 1.5f;
-                    break;
-            }
+                ImpactIntensity.Light => ShakeProfile.Light,
+                ImpactIntensity.Normal => ShakeProfile.Medium,
+                ImpactIntensity.Heavy => ShakeProfile.Heavy,
+                ImpactIntensity.Critical => ShakeProfile.Explosive,
+                _ => ShakeProfile.Medium
+            };
 
-            // Combo escalation
-            if (combo.enableComboShakeEscalation && currentCombo > 1)
-            {
-                shakeMagnitude *= (1f + (currentCombo - 1) * combo.comboShakeMultiplier);
-            }
-
-            if (wasCritical)
-            {
-                shakeMagnitude *= 1.5f;
-                shakeDuration *= 1.3f;
-            }
-
-            CameraController.Instance.Shake(shakeDuration, shakeMagnitude);
+            // Use profile-based shake for consistency with the new camera system
+            AdvancedCameraController.Instance.Shake(shakeProfile);
         }
 
         // Particles
         if (effects.enableParticles)
         {
-            ParticleEffectManager.Instance.PlayEffect(position, ParticleEffectType.Impact);
+            ParticleEffectManager.Instance.PlayEffect(epicenter.position, ParticleEffectType.Impact);
         }
 
         // Audio

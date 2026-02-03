@@ -346,7 +346,7 @@ public class BeyMovement : MonoBehaviour
         if (Mathf.Abs(moveInput.x) > inputDeadzone || Mathf.Abs(moveInput.y) > inputDeadzone)
         {
             Vector3 targetDirection = new Vector3(moveInput.x, 0f, moveInput.y).normalized;
-            currentMoveDirection = Vector3.Lerp(currentMoveDirection, targetDirection, directionLerpSpeed * Time.fixedDeltaTime * (lowShield ? 0.5f : 1f)).normalized;
+            currentMoveDirection = Vector3.Lerp(currentMoveDirection, targetDirection, directionLerpSpeed * Time.fixedDeltaTime * (lowShield ? 0.2f : 1f)).normalized;
         }
         
         // Calculate target velocity based on current direction
@@ -371,7 +371,7 @@ public class BeyMovement : MonoBehaviour
         rb.AddForce(force, ForceMode.Force);
         
         // Clamp the horizontal velocity to max speed
-        Vector3 horizontalVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+        Vector3 horizontalVelocity = new(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
         if (horizontalVelocity.magnitude > maxMoveSpeed)
         {
             horizontalVelocity = horizontalVelocity.normalized * maxMoveSpeed;
@@ -386,9 +386,9 @@ public class BeyMovement : MonoBehaviour
             BeyMovement otherBey = collision.gameObject.GetComponent<BeyMovement>();
             Vector3 contactPoint = collision.contacts != null && collision.contacts.Length > 0 ? collision.contacts[0].point : transform.position;
             ImpactManager.Instance.CreateImpact(contactPoint, new List<BeyMovement> { otherBey, this });
-            SquishSquashPresets.Squash(visualTransform, 0.1f).OnComplete(() => {
+            SquishSquashPresets.Squash(visualTransform, 0.2f).OnComplete(() => {
                 // Do something when the squish is complete
-                SquishSquashPresets.Squish(visualTransform, 0.3f).OnComplete(() => {
+                SquishSquashPresets.Squish(visualTransform, 0.2f).OnComplete(() => {
                     // Return to normal
                     SquishSquashPresets.Elastic(visualTransform, 0.1f);
                 });
@@ -432,7 +432,7 @@ public class BeyMovement : MonoBehaviour
     {
         IsMaxSpinReached = false;
         currentSpin = targetSpin;
-        targetSpin *= 50f;
+        targetSpin *= 100f;
         float startVisualSpin = 0f;
         visualSpin = 0f;
 
@@ -538,8 +538,7 @@ public class BeyMovement : MonoBehaviour
     public void Die()
     {
         if(CurrentState.Equals(BeyState.Offline)) return;
-        CameraController.Instance.Shake(0.2f, 50f, 0.5f);
-        CameraController.Instance.Shake(0.4f, 0.6f);
+        AdvancedCameraController.Instance.Shake(0.5f, 0.5f);
         SoundManager.PlaySound(SoundType.BeyFall, null, 0.7f);
         ParticleEffectManager.Instance.PlayEffect(transform.position, ParticleEffectType.Death);
         transform.position = new Vector3(0, -30, 0); // Reset position

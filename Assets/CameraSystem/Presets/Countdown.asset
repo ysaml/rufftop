@@ -17,7 +17,7 @@ MonoBehaviour:
   useFixedPosition: 0
   fixedRotation: {x: 0, y: 0, z: 0}
   lookAtTargets: 1
-  smoothTime: 0.3
+  smoothTime: 0.1
   rotationSpeed: 5
   usePrediction: 0
   predictionTime: 0.5
@@ -28,12 +28,12 @@ MonoBehaviour:
   targetOffsetXMultiplier: 0.3
   targetOffsetYMultiplier: 0.2
   enableOrbit: 1
-  orbitSpeed: 45
-  orbitRadius: 12
-  orbitHeight: 15
+  orbitSpeed: 15
+  orbitRadius: 15
+  orbitHeight: 10
   orbitBobbing: 1
-  bobAmplitude: 1.5
-  bobFrequency: 0.3
+  bobAmplitude: 5
+  bobFrequency: 1
   farClipPlane: 200
   enableDOF: 0
   dofFocusDistance: 10

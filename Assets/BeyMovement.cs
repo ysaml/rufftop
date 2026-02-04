@@ -95,18 +95,34 @@ public class BeyMovement : MonoBehaviour
     [SerializeField] float initialShieldCooldown = 3f;
     [SerializeField] float initialDashCooldown = 3f;
     float shieldCooldown = 3f;
-    public float GetCurrentShieldCooldown => initialShieldCooldown;
+    public float GetCurrentShieldCooldown => shieldCooldown;
     float dashCooldown = 3f;
-    public float GetCurrentDashCooldown => initialDashCooldown;
+    public float GetCurrentDashCooldown => dashCooldown;
+    
+    [Header("Buffer System")]
+    [SerializeField] float inputBufferTime = 0.2f; // Buffer window in seconds
+    float dashBufferTime = 0f;
+    float shieldBufferTime = 0f;
+    
+    [Header("Recovery System")]
+    [SerializeField] float recoveryDuration = 1.5f; // Recovery time after taking damage
+    [SerializeField] float recoveryEffectivenessReduction = 0.5f; // How much to reduce effectiveness during recovery
+    [SerializeField] float recoveryTurnSpeedReduction = 0.3f; // How much to reduce turn speed during recovery
+    float recoveryTimer = 0f;
+    public bool IsInRecovery => recoveryTimer > 0f;
     
     private Vector2 moveInput = Vector2.zero;
     private Vector3 currentMoveDirection = Vector3.zero;
+    public void SetCurrentMoveDirection(Vector3 dir)
+    {
+        currentMoveDirection = dir.normalized;
+    }
 
     [Header("Events")]
-    public UnityEvent<BeyMovement> onDash = new UnityEvent<BeyMovement>();
-    public UnityEvent<BeyMovement> onShield = new UnityEvent<BeyMovement>();
-    public UnityEvent<BeyMovement> onShieldBreak = new UnityEvent<BeyMovement>();
-    public UnityEvent<BeyMovement> onTakeDamage = new UnityEvent<BeyMovement>();
+    public UnityEvent<BeyMovement> onDash = new();
+    public UnityEvent<BeyMovement> onShield = new();
+    public UnityEvent<BeyMovement> onShieldBreak = new();
+    public UnityEvent<BeyMovement> onTakeDamage = new();
 
     [Header("Surface Alignment")]
     [SerializeField] LayerMask surfaceMask = ~0;
@@ -162,13 +178,6 @@ public class BeyMovement : MonoBehaviour
         // intentionally do not start spinning automatically
         // use StartSpin, StartSpinGradual or AddSpin externally to begin spinning
         smokeTrailPrefab.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-        // ...existing code...
-    
-        // Auto-register with indicator manager
-        if (BeyGroundIndicatorManager.instance != null)
-        {
-            BeyGroundIndicatorManager.instance.RegisterBey(this);
-        }
     }
 
 
@@ -258,6 +267,36 @@ public class BeyMovement : MonoBehaviour
         if (CurrentState != BeyState.Spinning) return;
         moveInput = input;
     }
+    
+    /// <summary>
+    /// Public method for AI to attempt dash with buffer system.
+    /// </summary>
+    public void AIAttemptDash()
+    {
+        AttemptDash();
+    }
+    
+    /// <summary>
+    /// Public method for AI to attempt shield with buffer system.
+    /// </summary>
+    public void AIAttemptShield()
+    {
+        AttemptShield();
+    }
+    
+    public void OnDash(InputValue input)
+    {
+        if (CurrentState != BeyState.Spinning || isAI) return;
+        if (input.isPressed)
+            AttemptDash();
+    }
+    
+    public void OnShield(InputValue input)
+    {
+        if (CurrentState != BeyState.Spinning || isAI) return;
+        if (input.isPressed)
+            AttemptShield();
+    }
     public void SetComponent(Crown crown, Link link, Driver driver)
     {
         this.crown = crown;
@@ -287,8 +326,16 @@ public class BeyMovement : MonoBehaviour
         // rotate the visual to show spin around the bey local up (which will be aligned to surface)
         // rotate in world space around the current up vector for consistent visuals on tilted surface
         visualTransform.Rotate(transform.up, visualSpin * Time.deltaTime, Space.World);
+        
+        // Update cooldowns
         shieldCooldown -= Time.deltaTime;
         dashCooldown -= Time.deltaTime;
+        
+        // Update recovery timer
+        recoveryTimer = Mathf.Max(0f, recoveryTimer - Time.deltaTime);
+        
+        // Update buffer timers and check for buffered inputs
+        UpdateBufferSystem();
         
         // Shield regeneration
         UpdateShieldRegeneration();
@@ -342,11 +389,15 @@ public class BeyMovement : MonoBehaviour
 
     private void ApplyMovement()
     {
+        // Calculate turn speed modifier based on recovery state
+        float turnSpeedModifier = IsInRecovery ? (1f - recoveryTurnSpeedReduction) : 1f;
+        
         // Lerp to target direction if input is significant
         if (Mathf.Abs(moveInput.x) > inputDeadzone || Mathf.Abs(moveInput.y) > inputDeadzone)
         {
             Vector3 targetDirection = new Vector3(moveInput.x, 0f, moveInput.y).normalized;
-            currentMoveDirection = Vector3.Lerp(currentMoveDirection, targetDirection, directionLerpSpeed * Time.fixedDeltaTime * (lowShield ? 0.2f : 1f)).normalized;
+            float effectiveLerpSpeed = directionLerpSpeed * turnSpeedModifier * (lowShield ? 0.2f : 1f);
+            currentMoveDirection = Vector3.Lerp(currentMoveDirection, targetDirection, effectiveLerpSpeed * Time.fixedDeltaTime).normalized;
         }
         
         // Calculate target velocity based on current direction
@@ -376,6 +427,53 @@ public class BeyMovement : MonoBehaviour
         {
             horizontalVelocity = horizontalVelocity.normalized * maxMoveSpeed;
             selfRigidbody.linearVelocity = new Vector3(horizontalVelocity.x, selfRigidbody.linearVelocity.y, horizontalVelocity.z);
+        }
+    }
+    
+    private void UpdateBufferSystem()
+    {
+        // Countdown buffer timers
+        dashBufferTime = Mathf.Max(0f, dashBufferTime - Time.deltaTime);
+        shieldBufferTime = Mathf.Max(0f, shieldBufferTime - Time.deltaTime);
+        
+        // Check if buffered dash can be executed
+        if (dashBufferTime > 0f && dashCooldown <= 0f)
+        {
+            dashBufferTime = 0f;
+            Dash();
+        }
+        
+        // Check if buffered shield can be executed
+        if (shieldBufferTime > 0f && shieldCooldown <= 0f)
+        {
+            shieldBufferTime = 0f;
+            Shield();
+        }
+    }
+    
+    private void AttemptDash()
+    {
+        if (dashCooldown <= 0f)
+        {
+            Dash();
+        }
+        else
+        {
+            // Buffer the input
+            dashBufferTime = inputBufferTime;
+        }
+    }
+    
+    private void AttemptShield()
+    {
+        if (shieldCooldown <= 0f)
+        {
+            Shield();
+        }
+        else
+        {
+            // Buffer the input
+            shieldBufferTime = inputBufferTime;
         }
     }
     void OnCollisionEnter(Collision collision)
@@ -452,7 +550,7 @@ public class BeyMovement : MonoBehaviour
     public void Shield()
     {
         if (CurrentState != BeyState.Spinning) return;
-        if(shieldCooldown < 0 )
+        if(shieldCooldown <= 0)
             StartCoroutine(StartShield());
     }
     bool isShielding = false;
@@ -464,12 +562,15 @@ public class BeyMovement : MonoBehaviour
         isShielding = true;
         SoundManager.PlaySound(SoundType.BeyShield, null, 0.7f);
         shieldCooldown = initialShieldCooldown;
+        
+        float shieldDuration = lowShield ? 0.2f : 0.5f;
+        
         // Activate shield visuals/effects
         float resist = resistance;
-        resistance = resist*3f;
+        resistance = resist * 3f;
         shieldEffect.Emit(30);
         shieldObject.SetActive(true);
-        yield return new WaitForSeconds(lowShield? 0.2f : 0.5f);
+        yield return new WaitForSeconds(shieldDuration);
         shieldObject.SetActive(false);
         resistance = resist;
         isShielding = false;
@@ -478,7 +579,7 @@ public class BeyMovement : MonoBehaviour
     public void Dash()
     {
         if (CurrentState != BeyState.Spinning) return;
-        if (dashCooldown < 0)
+        if (dashCooldown <= 0)
         {
             onDash.Invoke(this);
             SoundManager.PlaySound(SoundType.BeyDash, null, 0.7f);
@@ -500,14 +601,18 @@ public class BeyMovement : MonoBehaviour
         float dashDuration = 0.05f; // how long the dash lasts
         float elapsed = 0f;
         
+        // Calculate effectiveness based on recovery state
+        float effectiveness = IsInRecovery ? recoveryEffectivenessReduction : 1f;
+        float effectiveDashForce = dashForce * effectiveness;
+        
         Vector3 dashDirection = isAI ?  (Vector3.zero - transform.position).normalized : currentMoveDirection ;
         
         while (elapsed < dashDuration)
         {
             elapsed += Time.deltaTime;
             
-            // Apply velocity towards center
-            selfRigidbody.linearVelocity += dashForce * Time.deltaTime * dashDirection;
+            // Apply velocity towards direction with reduced effectiveness if in recovery
+            selfRigidbody.linearVelocity += effectiveDashForce * Time.deltaTime * dashDirection;
             yield return null;
         }
         
@@ -562,6 +667,8 @@ public class BeyMovement : MonoBehaviour
         currentDamageAmount = damageAmount;
 
         onTakeDamage.Invoke(this);
+        
+        
         // Reduce shield bar
         shieldBar -= currentDamageAmount / (1f + resistance);
         float trueShieldBar = shieldBar;
@@ -570,7 +677,10 @@ public class BeyMovement : MonoBehaviour
         // Reset shield regeneration timer on impact
         shieldRegenTimer = shieldRegenDelay;
         if(IsShielding) {
-            PopupSystem.Instance.ShowPopup("PARRIED!", transform.position, PopupSystem.PopupMode.Move);
+            PopupSystem.Instance.ShowPopup("parried", transform.position, PopupSystem.PopupMode.Move);
+        } else {
+            // Start recovery timer
+            recoveryTimer = recoveryDuration;
         }
         // Check if shield broke
         if (trueShieldBar <= 0f )
@@ -600,8 +710,8 @@ public class BeyMovement : MonoBehaviour
             return;
         }
 
-        // Regenerate shield based on weight
-        float regenAmount = weight * shieldRegenRate * Time.deltaTime;
+        // Regenerate shield based on resistance
+        float regenAmount = resistance * shieldRegenRate * Time.deltaTime;
         shieldBar = Mathf.Min(shieldBar + regenAmount, maxShieldBar);
         if(shieldBar >= maxShieldBar)
         {

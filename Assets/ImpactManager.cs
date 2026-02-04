@@ -583,7 +583,21 @@ public class ImpactManager : MonoBehaviour
         // Particles
         if (effects.enableParticles)
         {
-            ParticleEffectManager.Instance.PlayEffect(epicenter.position, ParticleEffectType.Impact);
+            switch(intensity)
+            {
+                case ImpactIntensity.Light:
+                    ParticleEffectManager.Instance.PlayEffect(epicenter.position, ParticleEffectType.LightImpact);
+                    break;
+                case ImpactIntensity.Normal:
+                    ParticleEffectManager.Instance.PlayEffect(epicenter.position, ParticleEffectType.MediumImpact);
+                    break;
+                case ImpactIntensity.Heavy:
+                    ParticleEffectManager.Instance.PlayEffect(epicenter.position, ParticleEffectType.HeavyImpact);
+                    break;
+                case ImpactIntensity.Critical:
+                    ParticleEffectManager.Instance.PlayEffect(epicenter.position, ParticleEffectType.ExplosiveImpact);
+                    break;
+            }
         }
 
         // Audio

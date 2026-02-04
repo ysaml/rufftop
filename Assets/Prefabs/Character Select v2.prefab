@@ -1770,7 +1770,6 @@ MonoBehaviour:
   resistanceSlider: {fileID: 3020692314418030272}
   beyNameText: {fileID: 649158143241788069}
   isLinked: 0
-  isAI: 0
 --- !u!114 &5699176956075916194
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2512,7 +2511,7 @@ MonoBehaviour:
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_wordSpacing: 0
-  m_lineSpacing: -50
+  m_lineSpacing: -60
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
@@ -6111,7 +6110,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: defense
+  m_text: armor
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 00bb625038339674eaf436bc29ed3329, type: 2}
   m_sharedMaterial: {fileID: -1123109324801232525, guid: 00bb625038339674eaf436bc29ed3329, type: 2}

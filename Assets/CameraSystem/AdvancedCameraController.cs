@@ -164,6 +164,11 @@ public class AdvancedCameraController : MonoBehaviour
     private Vector3 spectatorPosition;
     private Vector3 spectatorRotation;
     private float spectatorSpeed = 10f;
+    
+    // Smooth Time Curve
+    private bool isSmoothTimeCurveActive;
+    private float smoothTimeCurveTimer;
+    private float smoothTimeCurveStartDistance;
     #endregion
 
     #region Properties
@@ -390,12 +395,18 @@ public class AdvancedCameraController : MonoBehaviour
     
     private void InitializeState(CameraState state)
     {
+        // Reset smooth time curve on any state change
+        ResetSmoothTimeCurve();
+        
         switch (state)
         {
             case CameraState.Victory:
-                orbitAngle = 0f;
+                // orbitAngle = 0f;
                 victoryTimer = 0f;
                 isVictorySequence = true;
+                break;
+            case CameraState.Countdown:
+                orbitAngle = 0f;
                 break;
             case CameraState.Replay:
                 orbitAngle = 0f;
@@ -409,6 +420,9 @@ public class AdvancedCameraController : MonoBehaviour
             case CameraState.Scripted:
                 pathTime = 0f;
                 isFollowingPath = currentPath != null;
+                break;
+            case CameraState.InGame:
+
                 break;
         }
     }
@@ -425,7 +439,7 @@ public class AdvancedCameraController : MonoBehaviour
     #region Update Methods
     private void UpdateMainMenu()
     {
-        var preset = mainMenuPreset ?? activePreset;
+        CameraPreset preset = mainMenuPreset ?? activePreset;
         if (preset == null) return;
         
         if (preset.useFixedPosition)
@@ -446,7 +460,7 @@ public class AdvancedCameraController : MonoBehaviour
     
     private void UpdateCharacterSelect()
     {
-        var preset = characterSelectPreset ?? activePreset;
+        CameraPreset preset = characterSelectPreset ?? activePreset;
         if (preset == null) return;
         
         Vector3 targetPos = preset.useFixedPosition ? preset.fixedPosition : initialPosition;
@@ -461,21 +475,20 @@ public class AdvancedCameraController : MonoBehaviour
     private void UpdateCountdown()
     {
         Vector3 centerPoint = GetCenterPoint();
-        var preset = countdownPreset;
         
-        // Orbit around winner
-        orbitAngle += preset.orbitSpeed * Time.unscaledDeltaTime;
+        // Orbit around center
+        orbitAngle += countdownPreset.orbitSpeed * Time.unscaledDeltaTime;
         
         float rad = orbitAngle * Mathf.Deg2Rad;
         Vector3 orbitPos = centerPoint + new Vector3(
-            Mathf.Sin(rad) * preset.orbitRadius,
-            preset.orbitHeight,
-            Mathf.Cos(rad) * preset.orbitRadius
+            Mathf.Sin(rad) * countdownPreset.orbitRadius,
+            countdownPreset.orbitHeight,
+            Mathf.Cos(rad) * countdownPreset.orbitRadius
         );
         
         transform.position = Vector3.SmoothDamp(transform.position, orbitPos, ref velocity, 0.2f);
         LookAt(centerPoint);
-        UpdateZoom(preset, preset.maxZoom);
+        UpdateZoom(countdownPreset, countdownPreset.maxZoom);
     }
     
     private void UpdateInGame()
@@ -497,7 +510,7 @@ public class AdvancedCameraController : MonoBehaviour
             return;
         }
         
-        var preset = inGamePreset;
+        CameraPreset preset = inGamePreset;
         Vector3 targetPos = focusTarget.position + defaultOffset;
         transform.position = Vector3.SmoothDamp(transform.position, targetPos, ref velocity, preset.smoothTime * 0.5f);
         
@@ -710,7 +723,7 @@ public class AdvancedCameraController : MonoBehaviour
             desiredPos = ClampToBounds(desiredPos, preset.minBounds, preset.maxBounds);
         }
         
-        float smoothTime = preset?.smoothTime ?? defaultSmoothTime;
+        float smoothTime = GetCurrentSmoothTime(preset, desiredPos);
         transform.position = Vector3.SmoothDamp(transform.position, desiredPos, ref velocity, smoothTime);
         
         // Look at center
@@ -845,6 +858,77 @@ public class AdvancedCameraController : MonoBehaviour
         Quaternion targetRot = Quaternion.LookRotation(direction, Vector3.up);
         float speed = activePreset?.rotationSpeed ?? defaultRotationSpeed;
         transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, speed * Time.deltaTime);
+    }
+    
+    /// <summary>
+    /// Calculates the current smooth time based on curve settings.
+    /// When curve is enabled, starts smooth and transitions to snappy over time.
+    /// </summary>
+    private float GetCurrentSmoothTime(CameraPreset preset, Vector3 desiredPosition)
+    {
+        if (preset == null)
+            return defaultSmoothTime;
+        
+        // If curve-based smooth time is not enabled, use default
+        if (!preset.useSmoothTimeCurve)
+            return preset.smoothTime;
+        
+        float distanceToTarget = Vector3.Distance(transform.position, desiredPosition);
+        
+        // Check if we should start/continue the curve-based transition
+        if (!isSmoothTimeCurveActive)
+        {
+            // Only activate if we're far enough from the target
+            if (distanceToTarget >= preset.smoothTimeCurveDistanceThreshold)
+            {
+                isSmoothTimeCurveActive = true;
+                smoothTimeCurveTimer = 0f;
+                smoothTimeCurveStartDistance = distanceToTarget;
+                
+                if (logStateChanges)
+                    Debug.Log($"[Camera] Smooth time curve activated. Distance: {distanceToTarget:F2}");
+            }
+            else
+            {
+                // Not far enough, use default smooth time
+                return preset.smoothTime;
+            }
+        }
+        
+        // Update the curve timer
+        smoothTimeCurveTimer += Time.deltaTime;
+        
+        // Calculate normalized progress (0 to 1)
+        float normalizedTime = Mathf.Clamp01(smoothTimeCurveTimer / preset.smoothTimeCurveDuration);
+        
+        // Evaluate the curve to get the blend factor
+        float curveValue = preset.smoothTimeCurve.Evaluate(normalizedTime);
+        
+        // Interpolate between start (smooth) and end (snappy) based on curve
+        float currentSmoothTime = Mathf.Lerp(preset.smoothTimeStart, preset.smoothTimeEnd, curveValue);
+        
+        // Check if we should deactivate (close enough to target or curve completed)
+        if (distanceToTarget < 0.1f || normalizedTime >= 1f)
+        {
+            // Reset for next time
+            if (isSmoothTimeCurveActive && logStateChanges)
+                Debug.Log($"[Camera] Smooth time curve completed. Final smooth time: {currentSmoothTime:F3}");
+            
+            isSmoothTimeCurveActive = false;
+            smoothTimeCurveTimer = 0f;
+        }
+        
+        return currentSmoothTime;
+    }
+    
+    /// <summary>
+    /// Resets the smooth time curve state (call when changing states or targets)
+    /// </summary>
+    public void ResetSmoothTimeCurve()
+    {
+        isSmoothTimeCurveActive = false;
+        smoothTimeCurveTimer = 0f;
+        smoothTimeCurveStartDistance = 0f;
     }
     
     private void UpdateZoom(CameraPreset preset, float targetZoomValue)

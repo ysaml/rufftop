@@ -35,6 +35,9 @@ public class PopupObject : MonoBehaviour
         
         rectTransform.anchoredPosition = localPos;
         rectTransform.localScale = Vector3.one;
-        rectTransform.localEulerAngles = Vector3.zero;
+        
+        // Face the camera
+        Vector3 directionToCamera =   transform.position - mainCamera.transform.position;
+        transform.rotation = Quaternion.LookRotation(directionToCamera);
     }
 }

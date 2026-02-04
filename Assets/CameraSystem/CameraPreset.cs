@@ -27,6 +27,27 @@ public class CameraPreset : ScriptableObject
     [Range(0.01f, 2f)]
     public float smoothTime = 0.3f;
     
+    [Tooltip("Enable curve-based smooth time that transitions from smooth to snappy")]
+    public bool useSmoothTimeCurve = false;
+    
+    [Tooltip("Starting smooth time (at the beginning of transition, typically smoother/higher value)")]
+    [Range(0.01f, 2f)]
+    public float smoothTimeStart = 0.8f;
+    
+    [Tooltip("Ending smooth time (at the end of transition, typically snappier/lower value)")]
+    [Range(0.01f, 2f)]
+    public float smoothTimeEnd = 0.1f;
+    
+    [Tooltip("Duration over which the smooth time transitions from start to end")]
+    [Range(0.1f, 5f)]
+    public float smoothTimeCurveDuration = 1.5f;
+    
+    [Tooltip("Curve controlling the transition from smoothTimeStart to smoothTimeEnd. X = normalized time (0-1), Y = blend factor (0=start, 1=end)")]
+    public AnimationCurve smoothTimeCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+    
+    [Tooltip("Distance threshold to trigger curve-based smooth time (only applies when camera is far from target)")]
+    public float smoothTimeCurveDistanceThreshold = 5f;
+    
     [Tooltip("How fast the camera rotates")]
     [Range(0.1f, 20f)]
     public float rotationSpeed = 5f;

@@ -4,7 +4,10 @@ using UnityEngine;
 
 public enum ParticleEffectType
 {
-    Impact,
+    LightImpact,
+    MediumImpact,
+    HeavyImpact,
+    ExplosiveImpact,
     Death,
     Smoke
 }

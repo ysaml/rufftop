@@ -19811,6 +19811,10 @@ MonoBehaviour:
   directionLerpSpeed: 40
   initialShieldCooldown: 2
   initialDashCooldown: 2
+  inputBufferTime: 0.2
+  recoveryDuration: 1.5
+  recoveryEffectivenessReduction: 0.5
+  recoveryTurnSpeedReduction: 0.5
   onDash:
     m_PersistentCalls:
       m_Calls: []

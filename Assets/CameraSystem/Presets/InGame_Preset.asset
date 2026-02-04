@@ -20,12 +20,12 @@ MonoBehaviour:
   smoothTime: 0.25
   rotationSpeed: 5
   usePrediction: 1
-  predictionTime: 0.3
-  minZoom: 7
+  predictionTime: 0.2
+  minZoom: 6
   maxZoom: 18
   dynamicZoom: 1
-  zoomDamping: 0.1
-  targetOffsetXMultiplier: 0.3
+  zoomDamping: 0.15
+  targetOffsetXMultiplier: 1
   targetOffsetYMultiplier: 0.2
   enableOrbit: 0
   orbitSpeed: 30

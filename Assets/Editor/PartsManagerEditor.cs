@@ -14,7 +14,7 @@ public class PartsManagerEditor : Editor
     private bool showTestingTools = true;
     
     // Preview data
-    private List<(int spin, int resistance, string archetype, bool lucky)> previewResults = new List<(int, int, string, bool)>();
+    private List<(int spin, int resistance, bool lucky)> previewResults = new List<(int, int, bool)>();
     private int previewSampleCount = 100;
     private Dictionary<string, int> archetypeCounts = new Dictionary<string, int>();
     private int luckyCount = 0;
@@ -213,9 +213,9 @@ public class PartsManagerEditor : Editor
             previewResults.Add(result);
             
             // Track archetype distribution
-            if (!archetypeCounts.ContainsKey(result.archetype))
-                archetypeCounts[result.archetype] = 0;
-            archetypeCounts[result.archetype]++;
+            // if (!archetypeCounts.ContainsKey(result.archetype))
+            //     archetypeCounts[result.archetype] = 0;
+            // archetypeCounts[result.archetype]++;
             
             if (result.isLucky) luckyCount++;
             
@@ -454,7 +454,7 @@ public class PartsManagerEditor : Editor
         
         foreach (var r in previewResults)
         {
-            sb.AppendLine($"{r.spin}\t{r.resistance}\t{r.archetype}\t{(r.lucky ? "YES" : "")}");
+            sb.AppendLine($"{r.spin}\t{r.resistance}\t{(r.lucky ? "YES" : "")}");
         }
         
         EditorGUIUtility.systemCopyBuffer = sb.ToString();

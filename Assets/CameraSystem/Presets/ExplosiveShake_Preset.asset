@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ExplosiveShake_Preset
   m_EditorClassIdentifier: 
   duration: 0.21
-  positionMagnitude: 0.48
+  positionMagnitude: 0.7
   rotationMagnitude: 2
   frequency: 20
   decayCurve:
@@ -40,7 +40,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  directionalShake: 0
+  directionalShake: 1
   directionalInfluence: 0.5
   scaleByVelocity: 0
   velocityScale: 0.1

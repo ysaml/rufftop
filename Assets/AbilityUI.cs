@@ -26,6 +26,7 @@ public class AbilityUI : MonoBehaviour
     
     private Canvas canvas;
     private RectTransform canvasRectTransform;
+    private Camera mainCamera;
     private Dictionary<string, BeyMovement> beyMovementCache = new Dictionary<string, BeyMovement>();
 
     [Serializable] struct AbilityIndicator
@@ -49,6 +50,11 @@ public class AbilityUI : MonoBehaviour
             canvas = GetComponentInParent<Canvas>();
             if (canvas != null)
                 canvasRectTransform = canvas.GetComponent<RectTransform>();
+        }
+        // Initialize main camera reference
+        if (mainCamera == null)
+        {
+            mainCamera = Camera.main;
         }
     }
 
@@ -111,6 +117,21 @@ public class AbilityUI : MonoBehaviour
                 canvasLocalPos,
                 Time.deltaTime * followSmoothness
             );
+
+            // Make the ability indicator look towards the main camera
+            if (mainCamera != null)
+            {
+                Vector3 directionToCamera = abilityIndicator.abilityIndicatorObject.transform.position- mainCamera.transform.position;
+                if (directionToCamera != Vector3.zero)
+                {
+                    Quaternion lookRotation = Quaternion.LookRotation(directionToCamera);
+                    abilityIndicator.abilityIndicatorObject.transform.rotation = Quaternion.Slerp(
+                        abilityIndicator.abilityIndicatorObject.transform.rotation,
+                        lookRotation,
+                        Time.deltaTime * followSmoothness
+                    );
+                }
+            }
 
             // Update shield bar slider with gradient color
             float shieldPercent = beyMovement.GetShieldBar() / beyMovement.GetMaxShieldBar();

@@ -41,4 +41,9 @@ public class PlayerSelectController : MonoBehaviour
         }
         playerInput.OnCancel(input);
     }
+
+    public PlayerSelectUI GetCurrentUI()
+    {
+        return playerInput;
+    }
 }

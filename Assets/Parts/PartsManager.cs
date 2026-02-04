@@ -54,39 +54,7 @@ public class StatDistribution
     }
 }
 
-[System.Serializable]
-public class ArchetypeConfig
-{
-    [Tooltip("Name for identification")]
-    public string name = "Balanced";
-    
-    [Tooltip("Chance weight for this archetype")]
-    [Range(0f, 100f)] public float weight = 25f;
-    
-    [Tooltip("Multiplier applied to primary stat")]
-    [Range(0.5f, 5f)] public float primaryMultiplier = 1.2f;
-    
-    [Tooltip("Multiplier applied to secondary stat")]
-    [Range(0.5f, 5f)] public float secondaryMultiplier = 1.2f;
-    
-    [Tooltip("Which stat is primary for this archetype")]
-    public bool spinIsPrimary = true;
-    
-    [Tooltip("Random variance applied to multipliers (±%)")]
-    [Range(0f, 50f)] public float multiplierVariance = 10f;
 
-    public float GetPrimaryMultiplier()
-    {
-        float variance = Random.Range(-multiplierVariance, multiplierVariance) / 100f;
-        return primaryMultiplier * (1f + variance);
-    }
-
-    public float GetSecondaryMultiplier()
-    {
-        float variance = Random.Range(-multiplierVariance, multiplierVariance) / 100f;
-        return secondaryMultiplier * (1f + variance);
-    }
-}
 
 [System.Serializable]
 public class PartStatRanges
@@ -140,16 +108,7 @@ public class PartsManager : MonoBehaviour
     [SerializeField, Tooltip("Minimum difference between spin and resistance stats")]
     [Range(0, 20)] private int minStatDifference = 5;
 
-    [Header("=== ARCHETYPE SYSTEM ===")]
-    [Tooltip("Define custom archetypes with weighted chances")]
-    [SerializeField] private List<ArchetypeConfig> archetypes = new List<ArchetypeConfig>
-    {
-        new ArchetypeConfig { name = "Balanced", weight = 25f, primaryMultiplier = 1.2f, secondaryMultiplier = 1.2f, spinIsPrimary = true },
-        new ArchetypeConfig { name = "Spin Master", weight = 25f, primaryMultiplier = 2f, secondaryMultiplier = 1f, spinIsPrimary = true },
-        new ArchetypeConfig { name = "Tank", weight = 25f, primaryMultiplier = 1f, secondaryMultiplier = 2f, spinIsPrimary = false },
-        new ArchetypeConfig { name = "Glass Cannon", weight = 15f, primaryMultiplier = 2.5f, secondaryMultiplier = 0.7f, spinIsPrimary = true },
-        new ArchetypeConfig { name = "Juggernaut", weight = 10f, primaryMultiplier = 0.8f, secondaryMultiplier = 2.5f, spinIsPrimary = false }
-    };
+
 
     [System.Serializable]
     public struct BlingRarity
@@ -217,7 +176,7 @@ public class PartsManager : MonoBehaviour
 
     // Cache for material chances
     private ChanceOption[] cachedMaterialChances;
-    private float[] cachedArchetypeWeights;
+
 
     #region Core Sampling Methods
     
@@ -324,41 +283,7 @@ public class PartsManager : MonoBehaviour
 
     #endregion
 
-    #region Archetype System
 
-    private void CacheArchetypeWeights()
-    {
-        if (archetypes == null || archetypes.Count == 0) return;
-        
-        cachedArchetypeWeights = new float[archetypes.Count];
-        for (int i = 0; i < archetypes.Count; i++)
-            cachedArchetypeWeights[i] = archetypes[i].weight;
-    }
-
-    private ArchetypeConfig GetRandomArchetype()
-    {
-        if (archetypes == null || archetypes.Count == 0)
-            return new ArchetypeConfig();
-        
-        if (cachedArchetypeWeights == null || cachedArchetypeWeights.Length != archetypes.Count)
-            CacheArchetypeWeights();
-        
-        float total = 0f;
-        foreach (var w in cachedArchetypeWeights) total += w;
-        
-        float r = Random.value * total;
-        float cumulative = 0f;
-        
-        for (int i = 0; i < archetypes.Count; i++)
-        {
-            cumulative += cachedArchetypeWeights[i];
-            if (r <= cumulative) return archetypes[i];
-        }
-        
-        return archetypes[archetypes.Count - 1];
-    }
-
-    #endregion
 
     #region Cost Calculation
 
@@ -416,19 +341,14 @@ public class PartsManager : MonoBehaviour
     private void AssignStats(Part part, PartStatRanges ranges, float baseCost)
     {
         var distribution = GetDistributionFor(ranges);
-        var archetype = GetRandomArchetype();
         bool isLucky = IsLuckyRoll();
         
         // Generate base stats
         int baseSpin = SampleFromRange(ranges.spinRange, distribution);
         int baseResist = SampleFromRangeExcluding(ranges.resistRange, distribution, baseSpin, minStatDifference);
         
-        // Apply archetype multipliers
-        float spinMult = archetype.spinIsPrimary ? archetype.GetPrimaryMultiplier() : archetype.GetSecondaryMultiplier();
-        float resistMult = archetype.spinIsPrimary ? archetype.GetSecondaryMultiplier() : archetype.GetPrimaryMultiplier();
-        
-        int finalSpin = RoundToIncrement(baseSpin * spinMult);
-        int finalResist = RoundToIncrement(baseResist * resistMult);
+        int finalSpin = baseSpin;
+        int finalResist = baseResist;
         
         // Apply lucky bonus
         if (isLucky)
@@ -438,8 +358,8 @@ public class PartsManager : MonoBehaviour
         }
         
         // Apply noise and clamp (minimum value of 1)
-        finalSpin = Mathf.Clamp(ApplyNoise(finalSpin), 5, (int)maxStatValue);
-        finalResist = Mathf.Clamp(ApplyNoise(finalResist), 5, (int)maxStatValue);
+        finalSpin = Mathf.Clamp(ApplyNoise(finalSpin), 2, (int)maxStatValue);
+        finalResist = Mathf.Clamp(ApplyNoise(finalResist), 2, (int)maxStatValue);
         
         // Determine rarity based on stats
         Rarity partRarity = DetermineRarityFromStats(finalSpin, finalResist, isLucky);
@@ -476,18 +396,14 @@ public class PartsManager : MonoBehaviour
     private void AssignAttributesTo(Bling comp, BlingRarity rarity)
     {
         var distribution = GetDistributionFor(blingStats);
-        var archetype = GetRandomArchetype();
         bool isLucky = IsLuckyRoll();
         
         int baseSpin = SampleFromRange(blingStats.spinRange, distribution);
         int baseResist = SampleFromRangeExcluding(blingStats.resistRange, distribution, baseSpin, minStatDifference);
         
-        float spinMult = archetype.spinIsPrimary ? archetype.GetPrimaryMultiplier() : archetype.GetSecondaryMultiplier();
-        float resistMult = archetype.spinIsPrimary ? archetype.GetSecondaryMultiplier() : archetype.GetPrimaryMultiplier();
-        
         // Apply rarity bonus
-        spinMult *= rarity.statBonus;
-        resistMult *= rarity.statBonus;
+        float spinMult = rarity.statBonus;
+        float resistMult = rarity.statBonus;
         
         int finalSpin = RoundToIncrement(baseSpin * spinMult);
         int finalResist = RoundToIncrement(baseResist * resistMult);
@@ -652,20 +568,17 @@ public class PartsManager : MonoBehaviour
     /// <summary>
     /// Preview stat distribution without creating parts (for editor testing)
     /// </summary>
-    public (int spin, int resistance, string archetype, bool isLucky) PreviewStatGeneration(PartStatRanges ranges)
+    public (int spin, int resistance,  bool isLucky) PreviewStatGeneration(PartStatRanges ranges)
     {
         var distribution = GetDistributionFor(ranges);
-        var archetype = GetRandomArchetype();
         bool isLucky = IsLuckyRoll();
         
         int baseSpin = SampleFromRange(ranges.spinRange, distribution);
         int baseResist = SampleFromRangeExcluding(ranges.resistRange, distribution, baseSpin, minStatDifference);
         
-        float spinMult = archetype.spinIsPrimary ? archetype.GetPrimaryMultiplier() : archetype.GetSecondaryMultiplier();
-        float resistMult = archetype.spinIsPrimary ? archetype.GetSecondaryMultiplier() : archetype.GetPrimaryMultiplier();
         
-        int finalSpin = RoundToIncrement(baseSpin * spinMult);
-        int finalResist = RoundToIncrement(baseResist * resistMult);
+        int finalSpin = RoundToIncrement(baseSpin);
+        int finalResist = RoundToIncrement(baseResist);
         
         if (isLucky)
         {
@@ -676,7 +589,6 @@ public class PartsManager : MonoBehaviour
         return (
             Mathf.Clamp(ApplyNoise(finalSpin), 1, (int)maxStatValue),
             Mathf.Clamp(ApplyNoise(finalResist), 1, (int)maxStatValue),
-            archetype.name,
             isLucky
         );
     }

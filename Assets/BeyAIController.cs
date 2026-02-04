@@ -27,6 +27,13 @@ public class BeyAIController : MonoBehaviour
     [SerializeField] private float shieldHealthThreshold = 0.4f; // Use shield below this health %
     [SerializeField] private float criticalHealthThreshold = 0.2f; // Panic mode below this %
     
+    [Header("Arena Awareness Settings")]
+    [SerializeField] private float arenaRadius = 15f; // Maximum arena radius
+    [SerializeField] private float safeZoneRadius = 12f; // Safe zone radius
+    [SerializeField] private float dangerZoneRadius = 14f; // Danger zone - start moving inward
+    [SerializeField] private float boundaryAvoidanceStrength = 2f; // How strongly to avoid boundaries
+    [SerializeField] private float centerPullStrength = 0.5f; // Gentle pull towards center
+    
     [Header("Ability Usage")]
     [SerializeField] private float dashCooldownBuffer = 0.5f; // Extra time before using dash again
     [SerializeField] private float shieldCooldownBuffer = 0.5f; // Extra time before using shield again
@@ -46,6 +53,10 @@ public class BeyAIController : MonoBehaviour
     private float lastShieldTime;
     private float lastHealthCheck;
     private AIMode currentMode = AIMode.Aggressive;
+    private bool isNearBoundary = false;
+    private float distanceFromCenter;
+    private Vector3 boundaryAvoidanceForce;
+    private float arenaAwarenessLevel = 0.5f; // How well AI understands arena (difficulty-based)
     
     // Cached components and data
     private Transform arenaCenter;
@@ -74,7 +85,8 @@ public class BeyAIController : MonoBehaviour
         Aggressive,     // Actively pursuing enemy
         Defensive,      // Keeping distance
         Evasive,        // Running away (low health)
-        Positioning     // Moving to strategic position
+        Positioning,    // Moving to strategic position
+        BoundaryAvoidance // Actively avoiding arena edges
     }
     
     void Awake()
@@ -118,6 +130,9 @@ public class BeyAIController : MonoBehaviour
         decisionTimer -= Time.deltaTime;
         directionChangeTimer -= Time.deltaTime;
         
+        // Check arena boundaries
+        UpdateArenaAwareness();
+        
         if (decisionTimer <= 0f)
         {
             UpdateAIDecision();
@@ -139,33 +154,41 @@ public class BeyAIController : MonoBehaviour
         // Find all enemies
         FindEnemies();
         
-        // Determine current mode based on health and personality
-        float healthPercent = beyMovement.GetShieldBar() / beyMovement.GetMaxShieldBar();
-        
-        if (healthPercent < criticalHealthThreshold)
+        // Boundary avoidance takes priority over other modes
+        if (isNearBoundary && arenaAwarenessLevel > 0.3f)
         {
-            currentMode = AIMode.Evasive;
-        }
-        else if (healthPercent < shieldHealthThreshold && personality != AIPersonality.Aggressive)
-        {
-            currentMode = AIMode.Defensive;
+            currentMode = AIMode.BoundaryAvoidance;
         }
         else
         {
-            switch (personality)
+            // Determine current mode based on health and personality
+            float healthPercent = beyMovement.GetShieldBar() / beyMovement.GetMaxShieldBar();
+            
+            if (healthPercent < criticalHealthThreshold)
             {
-                case AIPersonality.Aggressive:
-                    currentMode = AIMode.Aggressive;
-                    break;
-                case AIPersonality.Defensive:
-                    currentMode = AIMode.Defensive;
-                    break;
-                case AIPersonality.Balanced:
-                    currentMode = Random.value > 0.5f ? AIMode.Aggressive : AIMode.Positioning;
-                    break;
-                case AIPersonality.Adaptive:
-                    currentMode = AdaptMode();
-                    break;
+                currentMode = AIMode.Evasive;
+            }
+            else if (healthPercent < shieldHealthThreshold && personality != AIPersonality.Aggressive)
+            {
+                currentMode = AIMode.Defensive;
+            }
+            else
+            {
+                switch (personality)
+                {
+                    case AIPersonality.Aggressive:
+                        currentMode = AIMode.Aggressive;
+                        break;
+                    case AIPersonality.Defensive:
+                        currentMode = AIMode.Defensive;
+                        break;
+                    case AIPersonality.Balanced:
+                        currentMode = Random.value > 0.5f ? AIMode.Aggressive : AIMode.Positioning;
+                        break;
+                    case AIPersonality.Adaptive:
+                        currentMode = AdaptMode();
+                        break;
+                }
             }
         }
         
@@ -270,12 +293,28 @@ public class BeyAIController : MonoBehaviour
             case AIMode.Positioning:
                 // Move to a strategic position (circular pattern around center)
                 float angle = Random.Range(0f, 360f) * Mathf.Deg2Rad;
-                float radius = Random.Range(5f, 12f);
+                float radius = Random.Range(5f, safeZoneRadius * 0.8f);
                 currentTarget = arenaCenter.position + new Vector3(
                     Mathf.Cos(angle) * radius,
                     0f,
                     Mathf.Sin(angle) * radius
                 );
+                break;
+                
+            case AIMode.BoundaryAvoidance:
+                // Move towards center with some strategic positioning
+                Vector3 toCenter = (arenaCenter.position - transform.position).normalized;
+                float strategicRadius = safeZoneRadius * 0.7f;
+                
+                // Add some tactical positioning even while retreating
+                if (closestEnemy != null && arenaAwarenessLevel > 0.6f)
+                {
+                    Vector3 enemyDirection = (closestEnemy.transform.position - arenaCenter.position).normalized;
+                    Vector3 perpendicularDirection = Vector3.Cross(enemyDirection, Vector3.up).normalized;
+                    toCenter += perpendicularDirection * 0.5f; // Move perpendicular to enemy
+                }
+                
+                currentTarget = arenaCenter.position + toCenter * strategicRadius;
                 break;
         }
         
@@ -298,13 +337,18 @@ public class BeyAIController : MonoBehaviour
         Vector3 desiredDirection = (currentTarget - transform.position).normalized;
         desiredDirection.y = 0;
         
+        // Apply boundary avoidance force
+        desiredDirection += boundaryAvoidanceForce;
+        desiredDirection.Normalize();
+        
         // Add smoothing to direction changes (human-like)
         if (directionChangeTimer <= 0f)
         {
             moveDirection = Vector3.Lerp(moveDirection, desiredDirection, movementSmoothness);
             
-            // Occasionally add slight randomness to movement (imperfect human control)
-            if (Random.value < 0.1f)
+            // Reduce randomness when near boundaries (higher difficulty AI is more focused)
+            float randomnessChance = isNearBoundary ? 0.05f * (1f - arenaAwarenessLevel) : 0.1f;
+            if (Random.value < randomnessChance)
             {
                 Vector3 randomOffset = new Vector3(
                     Random.Range(-0.3f, 0.3f),
@@ -417,9 +461,8 @@ public class BeyAIController : MonoBehaviour
     /// </summary>
     private Vector3 GetRandomPositionInArena()
     {
-        float radius = 12f; // Arena radius
         float angle = Random.Range(0f, 360f) * Mathf.Deg2Rad;
-        float distance = Random.Range(3f, radius);
+        float distance = Random.Range(3f, safeZoneRadius * arenaAwarenessLevel);
         
         return arenaCenter.position + new Vector3(
             Mathf.Cos(angle) * distance,
@@ -433,16 +476,50 @@ public class BeyAIController : MonoBehaviour
     /// </summary>
     private Vector3 ClampToArena(Vector3 position)
     {
-        float maxRadius = 15f;
         Vector3 offset = position - arenaCenter.position;
         offset.y = 0;
         
-        if (offset.magnitude > maxRadius)
+        if (offset.magnitude > arenaRadius)
         {
-            offset = offset.normalized * maxRadius;
+            offset = offset.normalized * arenaRadius;
         }
         
         return arenaCenter.position + offset;
+    }
+    
+    /// <summary>
+    /// Updates arena boundary awareness and calculates avoidance forces.
+    /// </summary>
+    private void UpdateArenaAwareness()
+    {
+        distanceFromCenter = Vector3.Distance(new Vector3(transform.position.x, 0, transform.position.z), 
+                                            new Vector3(arenaCenter.position.x, 0, arenaCenter.position.z));
+        
+        // Check if we're near the boundary
+        isNearBoundary = distanceFromCenter > dangerZoneRadius;
+        
+        // Calculate boundary avoidance force
+        boundaryAvoidanceForce = Vector3.zero;
+        
+        if (distanceFromCenter > safeZoneRadius)
+        {
+            // Calculate force towards center
+            Vector3 toCenter = (arenaCenter.position - transform.position).normalized;
+            toCenter.y = 0;
+            
+            // Strength increases as we get closer to boundary
+            float avoidanceIntensity = Mathf.InverseLerp(safeZoneRadius, arenaRadius, distanceFromCenter);
+            avoidanceIntensity = Mathf.Pow(avoidanceIntensity, 2f); // Exponential increase for urgency
+            
+            boundaryAvoidanceForce = toCenter * boundaryAvoidanceStrength * avoidanceIntensity * arenaAwarenessLevel;
+        }
+        else if (distanceFromCenter < 3f) // Too close to center
+        {
+            // Small outward force to avoid clustering at center
+            Vector3 fromCenter = (transform.position - arenaCenter.position).normalized;
+            fromCenter.y = 0;
+            boundaryAvoidanceForce = fromCenter * centerPullStrength * 0.3f;
+        }
     }
     
     /// <summary>
@@ -463,11 +540,35 @@ public class BeyAIController : MonoBehaviour
         decisionUpdateInterval = Mathf.Lerp(0.8f, 0.3f, difficulty);
         dashChanceWhenClose = Mathf.Lerp(0.3f, 0.8f, difficulty);
         shieldChanceWhenHit = Mathf.Lerp(0.3f, 0.8f, difficulty);
+        
+        // Arena awareness improves with difficulty
+        arenaAwarenessLevel = Mathf.Lerp(0.2f, 1.0f, difficulty);
+        boundaryAvoidanceStrength = Mathf.Lerp(1.0f, 3.0f, difficulty);
+        centerPullStrength = Mathf.Lerp(0.2f, 0.8f, difficulty);
+        
+        // Adjust arena safety zones based on difficulty
+        safeZoneRadius = Mathf.Lerp(10f, 12f, difficulty);
+        dangerZoneRadius = Mathf.Lerp(13f, 14f, difficulty);
     }
     
     void OnDrawGizmos()
     {
-        if (!showDebugGizmos || !Application.isPlaying) return;
+        if (!showDebugGizmos) return;
+        
+        if (arenaCenter != null)
+        {
+            // Draw arena zones
+            Gizmos.color = Color.green;
+            Gizmos.DrawWireSphere(arenaCenter.position, safeZoneRadius);
+            
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawWireSphere(arenaCenter.position, dangerZoneRadius);
+            
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireSphere(arenaCenter.position, arenaRadius);
+        }
+        
+        if (!Application.isPlaying) return;
         
         // Draw current target
         Gizmos.color = Color.red;
@@ -477,6 +578,13 @@ public class BeyAIController : MonoBehaviour
         Gizmos.color = Color.yellow;
         Gizmos.DrawLine(transform.position, currentTarget);
         
+        // Draw boundary avoidance force
+        if (boundaryAvoidanceForce.magnitude > 0.1f)
+        {
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawRay(transform.position, boundaryAvoidanceForce * 2f);
+        }
+        
         // Draw mode indicator
         Gizmos.color = currentMode switch
         {
@@ -484,8 +592,16 @@ public class BeyAIController : MonoBehaviour
             AIMode.Defensive => Color.blue,
             AIMode.Evasive => Color.magenta,
             AIMode.Positioning => Color.green,
+            AIMode.BoundaryAvoidance => Color.cyan,
             _ => Color.white
         };
         Gizmos.DrawWireSphere(transform.position + Vector3.up * 2f, 0.3f);
+        
+        // Show boundary warning
+        if (isNearBoundary)
+        {
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireCube(transform.position + Vector3.up * 3f, Vector3.one * 0.5f);
+        }
     }
 }

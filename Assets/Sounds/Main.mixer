@@ -145,7 +145,15 @@ AudioMixerController:
   m_SuspendThreshold: -80
   m_EnableSuspend: 1
   m_UpdateMode: 0
-  m_ExposedParameters: []
+  m_ExposedParameters:
+  - guid: e3a264167b8a856439d064c8ef98a05e
+    name: Master
+  - guid: ce86d4a9024ddb44eb6f3d15760deeaf
+    name: Music
+  - guid: 5532b8e505c1f9c43a987eba27921ab0
+    name: SFX
+  - guid: 73dd1c84622f20843b1cb02a4ea081e3
+    name: UI
   m_AudioMixerGroupViews:
   - guids:
     - 2824c4c9f1ca9c243aaa7ea590bb5596
@@ -212,7 +220,7 @@ AudioMixerSnapshotController:
     bad7eb6451ea5df4687628e4c622faeb: 0.684
     73dd1c84622f20843b1cb02a4ea081e3: 2.4583216
     5532b8e505c1f9c43a987eba27921ab0: 1.8023224
-    e3a264167b8a856439d064c8ef98a05e: 2.4583216
+    e3a264167b8a856439d064c8ef98a05e: 2.76
     65eceb96959f1924c8248818a733c71a: 1.1239997
     83d2c3b8fc82b2e4fbf82bc5f744c8f2: 3.5
     ce86d4a9024ddb44eb6f3d15760deeaf: -4.9802403

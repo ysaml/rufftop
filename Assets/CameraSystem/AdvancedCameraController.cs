@@ -262,7 +262,7 @@ public class AdvancedCameraController : MonoBehaviour
         UpdateSecondaryCameras();
         
         // Check for out of bounds targets
-        CheckOutOfBounds();
+        // CheckOutOfBounds();
     }
     
     void OnDestroy()
@@ -460,7 +460,22 @@ public class AdvancedCameraController : MonoBehaviour
     
     private void UpdateCountdown()
     {
-        UpdateFollowTargets(countdownPreset); 
+        Vector3 centerPoint = GetCenterPoint();
+        var preset = countdownPreset;
+        
+        // Orbit around winner
+        orbitAngle += preset.orbitSpeed * Time.unscaledDeltaTime;
+        
+        float rad = orbitAngle * Mathf.Deg2Rad;
+        Vector3 orbitPos = centerPoint + new Vector3(
+            Mathf.Sin(rad) * preset.orbitRadius,
+            preset.orbitHeight,
+            Mathf.Cos(rad) * preset.orbitRadius
+        );
+        
+        transform.position = Vector3.SmoothDamp(transform.position, orbitPos, ref velocity, 0.2f);
+        LookAt(centerPoint);
+        UpdateZoom(preset, preset.maxZoom);
     }
     
     private void UpdateInGame()
@@ -558,6 +573,7 @@ public class AdvancedCameraController : MonoBehaviour
         {
             isVictorySequence = false;
             events.OnTransitionCompleted?.Invoke();
+            GameManager.Instance.ResetGame();
         }
     }
     

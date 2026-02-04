@@ -575,7 +575,7 @@ public class PlayerSelectUI : MonoBehaviour
         SoundManager.PlaySound(SoundType.UIMove, null, 0.5f);
     }
 
-    public void setReady(bool ready)
+    public void SetReady(bool ready)
     {
         isReady = ready;
         readyIndicator.SetActive(ready);

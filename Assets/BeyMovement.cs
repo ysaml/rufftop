@@ -115,8 +115,8 @@ public class BeyMovement : MonoBehaviour
     [SerializeField] float alignRayOffset = 0.2f;           // cast start height above bey origin
 
     [SerializeField] List<GameObject> objectsToAddColliders;
-    Rigidbody rb;
-    public Rigidbody GetRigidbody => rb;
+    [SerializeField]Rigidbody selfRigidbody;
+    public Rigidbody GetRigidbody => selfRigidbody;
     float currentSpin;    // degrees/sec
 
     // new coroutine handle for spin ramp
@@ -134,8 +134,6 @@ public class BeyMovement : MonoBehaviour
 
     void Awake()
     {
-        rb = GetComponent<Rigidbody>();
-        
         // Get or create local sticker manager
         localStickerManager = GetComponent<MonoBehaviour>();
         if (localStickerManager == null || localStickerManager.GetType().Name != "BeyLocalStickerManager")
@@ -148,7 +146,8 @@ public class BeyMovement : MonoBehaviour
     }
     void Start()
     {
-        rb.useGravity = false;
+        selfRigidbody = GetComponent<Rigidbody>();
+        selfRigidbody.useGravity = false;
 
         // start with NO initial spin by default
         currentSpin = 0f;
@@ -269,14 +268,15 @@ public class BeyMovement : MonoBehaviour
     public void ResetBlade()
     {
         CurrentState = BeyState.Offline;
-        rb.isKinematic = true;
-        rb.useGravity = false;
+        selfRigidbody.isKinematic = true;
+        selfRigidbody.useGravity = false;
         currentSpin = 0f;
         visualSpin = 0f;
         visualTransform.localRotation = Quaternion.identity;
         shieldBreakEffect.Stop();
         shieldObject.SetActive(false);
         lowShield = true;
+        Debug.Log($"{beyName} {gameObject.name} blade reset.");
     }
 
     void Update()
@@ -318,10 +318,10 @@ public class BeyMovement : MonoBehaviour
             
             // Smoothly interpolate using Lerp on the quaternion components
             float lerpT = Mathf.Clamp01(alignSpeed * Time.fixedDeltaTime);
-            Quaternion smoothedRot = Quaternion.Lerp(rb.rotation, desiredRot, lerpT);
+            Quaternion smoothedRot = Quaternion.Lerp(selfRigidbody.rotation, desiredRot, lerpT);
             
             // use MoveRotation so physics stays coherent
-            rb.MoveRotation(smoothedRot);
+            selfRigidbody.MoveRotation(smoothedRot);
 
             // If we have a smoke trail prefab/instance, enable and position it at the contact point
             if (smokeTrailPrefab != null)
@@ -353,7 +353,7 @@ public class BeyMovement : MonoBehaviour
         Vector3 targetVelocity = currentSpin * moveSpeed * spinToMoveSpeedRatio * currentMoveDirection;
         
         // Get current horizontal velocity
-        Vector3 currentVelocity = new(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+        Vector3 currentVelocity = new(selfRigidbody.linearVelocity.x, 0f, selfRigidbody.linearVelocity.z);
         
         // Calculate the force needed to reach target velocity
         Vector3 velocityDifference = targetVelocity - currentVelocity;
@@ -368,14 +368,14 @@ public class BeyMovement : MonoBehaviour
         }
         
         // Apply the force
-        rb.AddForce(force, ForceMode.Force);
+        selfRigidbody.AddForce(force, ForceMode.Force);
         
         // Clamp the horizontal velocity to max speed
-        Vector3 horizontalVelocity = new(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+        Vector3 horizontalVelocity = new(selfRigidbody.linearVelocity.x, 0f, selfRigidbody.linearVelocity.z);
         if (horizontalVelocity.magnitude > maxMoveSpeed)
         {
             horizontalVelocity = horizontalVelocity.normalized * maxMoveSpeed;
-            rb.linearVelocity = new Vector3(horizontalVelocity.x, rb.linearVelocity.y, horizontalVelocity.z);
+            selfRigidbody.linearVelocity = new Vector3(horizontalVelocity.x, selfRigidbody.linearVelocity.y, horizontalVelocity.z);
         }
     }
     void OnCollisionEnter(Collision collision)
@@ -406,7 +406,7 @@ public class BeyMovement : MonoBehaviour
     // start or set spin (degrees/sec)
     public void StartSpin(float spin)
     {
-        rb.rotation = Quaternion.Euler(Random.rotation.eulerAngles.x, Random.rotation.eulerAngles.y,Random.rotation.eulerAngles.z);
+        selfRigidbody.rotation = Quaternion.Euler(Random.rotation.eulerAngles.x, Random.rotation.eulerAngles.y,Random.rotation.eulerAngles.z);
         currentSpin = spin;
         CurrentState = BeyState.Spinning;
         //rb.AddTorque(transform.up * spin, ForceMode.Impulse);
@@ -487,10 +487,7 @@ public class BeyMovement : MonoBehaviour
             if (localStickerManager != null)
             {
                 var activateMethod = localStickerManager.GetType().GetMethod("ActivateAllActiveStickers");
-                if (activateMethod != null)
-                {
-                    activateMethod.Invoke(localStickerManager, null);
-                }
+                activateMethod?.Invoke(localStickerManager, null);
             }
             
             StartCoroutine(DashMovement());
@@ -510,7 +507,7 @@ public class BeyMovement : MonoBehaviour
             elapsed += Time.deltaTime;
             
             // Apply velocity towards center
-            rb.linearVelocity += dashForce * Time.deltaTime * dashDirection;
+            selfRigidbody.linearVelocity += dashForce * Time.deltaTime * dashDirection;
             yield return null;
         }
         
@@ -528,10 +525,10 @@ public class BeyMovement : MonoBehaviour
     // New: enable gravity on this rigidbody (activates gravity)
     public void ActivateGravity()
     {
-        if (rb == null) rb = GetComponent<Rigidbody>();
-        rb.isKinematic = false;
-        rb.useGravity = true;
-        rb.WakeUp();
+        if (selfRigidbody == null) selfRigidbody = GetComponent<Rigidbody>();
+        selfRigidbody.isKinematic = false;
+        selfRigidbody.useGravity = true;
+        selfRigidbody.WakeUp();
     }
 
 
@@ -541,7 +538,6 @@ public class BeyMovement : MonoBehaviour
         AdvancedCameraController.Instance.Shake(0.5f, 0.5f);
         SoundManager.PlaySound(SoundType.BeyFall, null, 0.7f);
         ParticleEffectManager.Instance.PlayEffect(transform.position, ParticleEffectType.Death);
-        transform.position = new Vector3(0, -30, 0); // Reset position
         ResetBlade();
         GameManager.Instance.CheckForWinner();
         AddCoins(30 + crown.materialProperties.flatCoinBonus + link.materialProperties.flatCoinBonus + driver.materialProperties.flatCoinBonus); // TODO Implement Gold passive ability

@@ -19,7 +19,7 @@ public class MainMenuSelectUI : MonoBehaviour
     [SerializeField] private GameObject optionsHolder;
 
     [Header("Settings UI")]
-    [SerializeField] private GameObject settingsPanel;
+    // [SerializeField] private GameObject settingsPanel;
     [SerializeField] private Slider masterVolumeSlider;
     [SerializeField] private Slider musicVolumeSlider;
     [SerializeField] private Slider sfxVolumeSlider;
@@ -27,7 +27,7 @@ public class MainMenuSelectUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI musicVolumeText;
     [SerializeField] private TextMeshProUGUI sfxVolumeText;
     [SerializeField] private TMP_Dropdown resolutionDropdown;
-    [SerializeField] private TMP_Dropdown qualityDropdown;
+    // [SerializeField] private TMP_Dropdown qualityDropdown;
     [SerializeField] private Toggle fullscreenToggle;
     [SerializeField] private Toggle vsyncToggle;
     [SerializeField] private AudioMixer audioMixer;
@@ -50,7 +50,7 @@ public class MainMenuSelectUI : MonoBehaviour
         public MenuAction action;
         public bool enabled = true;
         public bool hasSubmenu = false;
-        public List<MenuOption> submenuOptions = new List<MenuOption>();
+        public List<MenuOption> submenuOptions = new();
     }
 
     public enum MenuAction
@@ -66,7 +66,16 @@ public class MainMenuSelectUI : MonoBehaviour
         Credits,
         Quit,
         Custom,
-        Back
+        Back,
+        // Graphics settings
+        Resolution,
+        Quality,
+        Fullscreen,
+        VSync,
+        // Audio settings
+        MasterVolume,
+        MusicVolume,
+        SFXVolume
     }
     #endregion
 
@@ -79,7 +88,7 @@ public class MainMenuSelectUI : MonoBehaviour
     private bool isConnected = false;
     
     // Submenu system
-    private Stack<List<MenuOption>> menuStack = new Stack<List<MenuOption>>();
+    private Stack<List<MenuOption>> menuStack = new();
     private List<MenuOption> currentMenuOptions;
     private bool isInSubmenu = false;
 
@@ -89,6 +98,10 @@ public class MainMenuSelectUI : MonoBehaviour
     private bool isInSettingsPanel = false;
     private int currentSettingIndex = 0;
     private SettingsType currentSettingsType = SettingsType.None;
+    
+    // Settings navigation arrays
+    private Component[] currentSettingsElements;
+    private string[] currentSettingsLabels;
 
     // PlayerPrefs keys
     private const string MASTER_VOLUME_KEY = "MasterVolume";
@@ -168,14 +181,14 @@ public class MainMenuSelectUI : MonoBehaviour
         }
         
         // Initialize quality dropdown
-        if (qualityDropdown != null)
-        {
-            qualityDropdown.ClearOptions();
-            qualityDropdown.AddOptions(new List<string>(QualitySettings.names));
-            qualityDropdown.value = QualitySettings.GetQualityLevel();
-            qualityDropdown.RefreshShownValue();
-            qualityDropdown.onValueChanged.AddListener(SetQuality);
-        }
+        // if (qualityDropdown != null)
+        // {
+        //     qualityDropdown.ClearOptions();
+        //     qualityDropdown.AddOptions(new List<string>(QualitySettings.names));
+        //     qualityDropdown.value = QualitySettings.GetQualityLevel();
+        //     qualityDropdown.RefreshShownValue();
+        //     qualityDropdown.onValueChanged.AddListener(SetQuality);
+        // }
         
         // Initialize fullscreen toggle
         if (fullscreenToggle != null)
@@ -213,11 +226,6 @@ public class MainMenuSelectUI : MonoBehaviour
             sfxVolumeSlider.onValueChanged.AddListener(SetSFXVolume);
         }
         
-        // Hide settings panel initially
-        if (settingsPanel != null)
-        {
-            settingsPanel.SetActive(false);
-        }
     }
 
     private void LoadSettings()
@@ -247,11 +255,11 @@ public class MainMenuSelectUI : MonoBehaviour
             SetResolution(savedResolution);
         }
         
-        if (qualityDropdown != null)
-        {
-            qualityDropdown.value = savedQuality;
-            SetQuality(savedQuality);
-        }
+        // if (qualityDropdown != null)
+        // {
+        //     qualityDropdown.value = savedQuality;
+        //     SetQuality(savedQuality);
+        // }
         
         if (fullscreenToggle != null)
         {
@@ -275,7 +283,7 @@ public class MainMenuSelectUI : MonoBehaviour
         
         // Save graphics settings
         if (resolutionDropdown != null) PlayerPrefs.SetInt(RESOLUTION_KEY, resolutionDropdown.value);
-        if (qualityDropdown != null) PlayerPrefs.SetInt(QUALITY_KEY, qualityDropdown.value);
+        // if (qualityDropdown != null) PlayerPrefs.SetInt(QUALITY_KEY, qualityDropdown.value);
         if (fullscreenToggle != null) PlayerPrefs.SetInt(FULLSCREEN_KEY, fullscreenToggle.isOn ? 1 : 0);
         if (vsyncToggle != null) PlayerPrefs.SetInt(VSYNC_KEY, vsyncToggle.isOn ? 1 : 0);
         
@@ -290,12 +298,12 @@ public class MainMenuSelectUI : MonoBehaviour
         {
             // Convert linear to logarithmic scale for more natural volume control
             float dB = volume > 0.0001f ? Mathf.Log10(volume) * 20f : -80f;
-            audioMixer.SetFloat("MasterVolume", dB);
+            audioMixer.SetFloat("Master", dB);
         }
         
         if (masterVolumeText != null)
         {
-            masterVolumeText.text = $"Master: {Mathf.RoundToInt(volume * 100)}%";
+            masterVolumeText.text = $"master";
         }
         
         PlayerPrefs.SetFloat(MASTER_VOLUME_KEY, volume);
@@ -306,12 +314,12 @@ public class MainMenuSelectUI : MonoBehaviour
         if (audioMixer != null)
         {
             float dB = volume > 0.0001f ? Mathf.Log10(volume) * 20f : -80f;
-            audioMixer.SetFloat("MusicVolume", dB);
+            audioMixer.SetFloat("Music", dB);
         }
         
         if (musicVolumeText != null)
         {
-            musicVolumeText.text = $"Music: {Mathf.RoundToInt(volume * 100)}%";
+            musicVolumeText.text = $"music";
         }
         
         PlayerPrefs.SetFloat(MUSIC_VOLUME_KEY, volume);
@@ -322,12 +330,12 @@ public class MainMenuSelectUI : MonoBehaviour
         if (audioMixer != null)
         {
             float dB = volume > 0.0001f ? Mathf.Log10(volume) * 20f : -80f;
-            audioMixer.SetFloat("SFXVolume", dB);
+            audioMixer.SetFloat("SFX", dB);
         }
         
         if (sfxVolumeText != null)
         {
-            sfxVolumeText.text = $"SFX: {Mathf.RoundToInt(volume * 100)}%";
+            sfxVolumeText.text = $"sfx";
         }
         
         PlayerPrefs.SetFloat(SFX_VOLUME_KEY, volume);
@@ -411,7 +419,7 @@ public class MainMenuSelectUI : MonoBehaviour
         if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameStates.MainMenu) return;
 
         Vector2 v = input.Get<Vector2>();
-        bool significant = Mathf.Abs(v.y) > inputDeadzone;
+        bool significant = Mathf.Abs(v.y) > inputDeadzone || Mathf.Abs(v.x) > inputDeadzone;
 
         if (!significant)
         {
@@ -429,12 +437,122 @@ public class MainMenuSelectUI : MonoBehaviour
     {
         var enabledOptions = GetEnabledOptions();
         if (enabledOptions.Count == 0) return;
-
-        int direction = Mathf.RoundToInt(-v.y); // Negative because up is positive in Unity's input
-        currentSelection = Mod(currentSelection + direction, enabledOptions.Count);
-
-        UpdateMenuDisplay();
-        SoundManager.PlaySound(SoundType.UIMove, null, 0.5f);
+        
+        // Handle vertical navigation (menu selection)
+        if (Mathf.Abs(v.y) > inputDeadzone)
+        {
+            int direction = Mathf.RoundToInt(-v.y); // Negative because up is positive in Unity's input
+            currentSelection = Mod(currentSelection + direction, enabledOptions.Count);
+            UpdateMenuDisplay();
+            SoundManager.PlaySound(SoundType.UIMove, null, 0.5f);
+        }
+        // Handle horizontal navigation (modify settings values)
+        else if (Mathf.Abs(v.x) > inputDeadzone)
+        {
+            var selectedOption = enabledOptions[currentSelection];
+            if (ModifySettingValue(selectedOption, v.x))
+            {
+                UpdateCurrentOptionText(selectedOption);
+                UpdateMenuDisplay();
+                SoundManager.PlaySound(SoundType.UIMove, null, 0.3f);
+            }
+        }
+    }
+    
+    private bool ModifySettingValue(MenuOption option, float direction)
+    {
+        switch (option.action)
+        {
+            case MenuAction.Resolution:
+                if (resolutionDropdown != null)
+                {
+                    int newValue = resolutionDropdown.value + (int)Mathf.Sign(direction);
+                    resolutionDropdown.value = Mod(newValue, resolutionDropdown.options.Count);
+                    return true;
+                }
+                break;
+                
+            // case MenuAction.Quality:
+            //     if (qualityDropdown != null)
+            //     {
+            //         int newValue = qualityDropdown.value + (int)Mathf.Sign(direction);
+            //         qualityDropdown.value = Mod(newValue, qualityDropdown.options.Count);
+            //         return true;
+            //     }
+            //     break;
+                
+            case MenuAction.Fullscreen:
+                if (fullscreenToggle != null)
+                {
+                    fullscreenToggle.isOn = !fullscreenToggle.isOn;
+                    return true;
+                }
+                break;
+                
+            case MenuAction.VSync:
+                if (vsyncToggle != null)
+                {
+                    vsyncToggle.isOn = !vsyncToggle.isOn;
+                    return true;
+                }
+                break;
+                
+            case MenuAction.MasterVolume:
+                if (masterVolumeSlider != null)
+                {
+                    float step = 0.05f * Mathf.Sign(direction);
+                    masterVolumeSlider.value = Mathf.Clamp01(masterVolumeSlider.value + step);
+                    return true;
+                }
+                break;
+                
+            case MenuAction.MusicVolume:
+                if (musicVolumeSlider != null)
+                {
+                    float step = 0.05f * Mathf.Sign(direction);
+                    musicVolumeSlider.value = Mathf.Clamp01(musicVolumeSlider.value + step);
+                    return true;
+                }
+                break;
+                
+            case MenuAction.SFXVolume:
+                if (sfxVolumeSlider != null)
+                {
+                    float step = 0.05f * Mathf.Sign(direction);
+                    sfxVolumeSlider.value = Mathf.Clamp01(sfxVolumeSlider.value + step);
+                    return true;
+                }
+                break;
+        }
+        return false;
+    }
+    
+    private void UpdateCurrentOptionText(MenuOption option)
+    {
+        switch (option.action)
+        {
+            case MenuAction.Resolution:
+                option.optionName = GetResolutionDisplayText();
+                break;
+            case MenuAction.Quality:
+                option.optionName = GetQualityDisplayText();
+                break;
+            case MenuAction.Fullscreen:
+                option.optionName = GetFullscreenDisplayText();
+                break;
+            case MenuAction.VSync:
+                option.optionName = GetVSyncDisplayText();
+                break;
+            case MenuAction.MasterVolume:
+                option.optionName = GetMasterVolumeDisplayText();
+                break;
+            case MenuAction.MusicVolume:
+                option.optionName = GetMusicVolumeDisplayText();
+                break;
+            case MenuAction.SFXVolume:
+                option.optionName = GetSFXVolumeDisplayText();
+                break;
+        }
     }
 
     public void OnSelect(InputValue input)
@@ -446,6 +564,27 @@ public class MainMenuSelectUI : MonoBehaviour
         if (currentSelection < 0 || currentSelection >= enabledOptions.Count) return;
 
         var selectedOption = enabledOptions[currentSelection];
+        
+        // For toggle settings, toggle on select
+        if (selectedOption.action == MenuAction.Fullscreen)
+        {
+            if (fullscreenToggle != null)
+            {
+                fullscreenToggle.isOn = !fullscreenToggle.isOn;
+                SoundManager.PlaySound(SoundType.UISelect, null, 1f);
+                return;
+            }
+        }
+        else if (selectedOption.action == MenuAction.VSync)
+        {
+            if (vsyncToggle != null)
+            {
+                vsyncToggle.isOn = !vsyncToggle.isOn;
+                SoundManager.PlaySound(SoundType.UISelect, null, 1f);
+                return;
+            }
+        }
+        
         ExecuteMenuAction(selectedOption);
         SoundManager.PlaySound(SoundType.UISelect, null, 1f);
     }
@@ -454,14 +593,6 @@ public class MainMenuSelectUI : MonoBehaviour
     {
         if (!IsLinked || !isConnected) return;
         if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameStates.MainMenu) return;
-
-        // Handle closing settings panel
-        if (isInSettingsPanel)
-        {
-            CloseSettingsPanel();
-            SoundManager.PlaySound(SoundType.UICancel, null, 0.7f);
-            return;
-        }
 
         // Handle back navigation in submenus
         if (isInSubmenu)
@@ -484,33 +615,33 @@ public class MainMenuSelectUI : MonoBehaviour
         var startGameOption = menuOptions.Find(option => option.action == MenuAction.StartGame);
         if (startGameOption != null)
         {
-            startGameOption.hasSubmenu = true;
-            startGameOption.submenuOptions.Clear();
+            // startGameOption.hasSubmenu = true;
+            // startGameOption.submenuOptions.Clear();
+            
+            // startGameOption.submenuOptions.Add(new MenuOption
+            // {
+            //     optionName = "Single Player",
+            //     action = MenuAction.SinglePlayer,
+            //     enabled = true
+            // });
+            
+            // startGameOption.submenuOptions.Add(new MenuOption
+            // {
+            //     optionName = "Local Multiplayer",
+            //     action = MenuAction.LocalMultiplayer,
+            //     enabled = true
+            // });
+            
+            // startGameOption.submenuOptions.Add(new MenuOption
+            // {
+            //     optionName = "Online Multiplayer",
+            //     action = MenuAction.OnlineMultiplayer,
+            //     enabled = true
+            // });
             
             startGameOption.submenuOptions.Add(new MenuOption
             {
-                optionName = "Single Player",
-                action = MenuAction.SinglePlayer,
-                enabled = true
-            });
-            
-            startGameOption.submenuOptions.Add(new MenuOption
-            {
-                optionName = "Local Multiplayer",
-                action = MenuAction.LocalMultiplayer,
-                enabled = true
-            });
-            
-            startGameOption.submenuOptions.Add(new MenuOption
-            {
-                optionName = "Online Multiplayer",
-                action = MenuAction.OnlineMultiplayer,
-                enabled = true
-            });
-            
-            startGameOption.submenuOptions.Add(new MenuOption
-            {
-                optionName = "Back",
+                optionName = "back",
                 action = MenuAction.Back,
                 enabled = true
             });
@@ -523,34 +654,165 @@ public class MainMenuSelectUI : MonoBehaviour
             settingsOption.hasSubmenu = true;
             settingsOption.submenuOptions.Clear();
             
-            settingsOption.submenuOptions.Add(new MenuOption
+            // Graphics submenu option
+            var graphicsOption = new MenuOption
             {
-                optionName = "Graphics",
+                optionName = "graphics",
                 action = MenuAction.Graphics,
+                enabled = true,
+                hasSubmenu = true
+            };
+            
+            // Add graphics settings to submenu
+            graphicsOption.submenuOptions.Add(new MenuOption
+            {
+                optionName = GetResolutionDisplayText(),
+                optionUI = resolutionDropdown != null ? resolutionDropdown.gameObject : null,
+                optionText = (TextMeshProUGUI)(resolutionDropdown != null ? resolutionDropdown.captionText : null),
+                action = MenuAction.Resolution,
                 enabled = true
             });
             
-            settingsOption.submenuOptions.Add(new MenuOption
+            // graphicsOption.submenuOptions.Add(new MenuOption
+            // {
+            //     optionName = GetQualityDisplayText(),
+            //     optionUI = qualityDropdown != null ? qualityDropdown.gameObject : null,
+            //     optionText = (TextMeshProUGUI)(qualityDropdown != null ? qualityDropdown.captionText : null),
+            //     action = MenuAction.Quality,
+            //     enabled = true
+            // });
+            
+            graphicsOption.submenuOptions.Add(new MenuOption
             {
-                optionName = "Audio",
+                optionName = GetFullscreenDisplayText(),
+                optionUI = fullscreenToggle?.gameObject,
+                optionText = fullscreenToggle?.GetComponentInChildren<TextMeshProUGUI>(),
+                action = MenuAction.Fullscreen,
+                enabled = true
+            });
+            
+            graphicsOption.submenuOptions.Add(new MenuOption
+            {
+                optionName = GetVSyncDisplayText(),
+                optionUI = vsyncToggle?.gameObject,
+                optionText = vsyncToggle?.GetComponentInChildren<TextMeshProUGUI>(),
+                action = MenuAction.VSync,
+                enabled = true
+            });
+            
+            graphicsOption.submenuOptions.Add(new MenuOption
+            {
+                optionName = "back",
+                action = MenuAction.Back,
+                enabled = true
+            });
+            
+            settingsOption.submenuOptions.Add(graphicsOption);
+            
+            // Audio submenu option
+            var audioOption = new MenuOption
+            {
+                optionName = "audio",
                 action = MenuAction.Audio,
+                enabled = true,
+                hasSubmenu = true
+            };
+            
+            // Add audio settings to submenu
+            audioOption.submenuOptions.Add(new MenuOption
+            {
+                optionName = GetMasterVolumeDisplayText(),
+                optionUI = masterVolumeSlider?.gameObject,
+                optionText = masterVolumeText,
+                action = MenuAction.MasterVolume,
                 enabled = true
             });
             
+            audioOption.submenuOptions.Add(new MenuOption
+            {
+                optionName = GetMusicVolumeDisplayText(),
+                optionUI = musicVolumeSlider?.gameObject,
+                optionText = musicVolumeText,
+                action = MenuAction.MusicVolume,
+                enabled = true
+            });
+            
+            audioOption.submenuOptions.Add(new MenuOption
+            {
+                optionName = GetSFXVolumeDisplayText(),
+                optionUI = sfxVolumeSlider?.gameObject,
+                optionText = sfxVolumeText,
+                action = MenuAction.SFXVolume,
+                enabled = true
+            });
+            
+            audioOption.submenuOptions.Add(new MenuOption
+            {
+                optionName = "back",
+                action = MenuAction.Back,
+                enabled = true
+            });
+            
+            settingsOption.submenuOptions.Add(audioOption);
+            
             settingsOption.submenuOptions.Add(new MenuOption
             {
-                optionName = "Controls",
+                optionName = "controls",
                 action = MenuAction.Controls,
                 enabled = true
             });
             
             settingsOption.submenuOptions.Add(new MenuOption
             {
-                optionName = "Back",
+                optionName = "back",
                 action = MenuAction.Back,
                 enabled = true
             });
         }
+    }
+    
+    // Display text helpers for settings
+    private string GetResolutionDisplayText()
+    {
+        if (availableResolutions != null && currentResolutionIndex < availableResolutions.Length)
+        {
+            var res = availableResolutions[currentResolutionIndex];
+            return $"rez {res.width}x{res.height}";
+        }
+        return $"rez {Screen.currentResolution.width}x{Screen.currentResolution.height}";
+    }
+    
+    private string GetQualityDisplayText()
+    {
+        return $"quality {QualitySettings.names[QualitySettings.GetQualityLevel()]}";
+    }
+    
+    private string GetFullscreenDisplayText()
+    {
+        return $"fullscreen";
+    }
+    
+    private string GetVSyncDisplayText()
+    {
+        return $"vsync";
+    }
+    
+    private string GetMasterVolumeDisplayText()
+    {
+        float volume = masterVolumeSlider != null ? masterVolumeSlider.value : PlayerPrefs.GetFloat(MASTER_VOLUME_KEY, 1f);
+        return $"master";
+    }
+    
+    private string GetMusicVolumeDisplayText()
+    {
+        float volume = musicVolumeSlider != null ? musicVolumeSlider.value : PlayerPrefs.GetFloat(MUSIC_VOLUME_KEY, 1f);
+        return $"music";
+    }
+    
+    private string GetSFXVolumeDisplayText()
+    {
+        float volume = sfxVolumeSlider != null ? sfxVolumeSlider.value : PlayerPrefs.GetFloat(SFX_VOLUME_KEY, 1f);
+        return $"sfx";
     }
 
     private List<MenuOption> GetEnabledOptions()
@@ -579,7 +841,17 @@ public class MainMenuSelectUI : MonoBehaviour
         currentMenuOptions = parentOption.submenuOptions;
         currentSelection = 0;
         isInSubmenu = true;
-        
+        // Handle settings UI visibility
+        HideAudioElements();
+        HideGraphicsElements();
+        if (parentOption.action == MenuAction.Graphics)
+        {
+            ShowGraphicsElements();
+        }
+        else if (parentOption.action == MenuAction.Audio)
+        {
+            ShowAudioElements();
+        }
         // Update title text if available
         if (titleText != null)
         {
@@ -588,23 +860,82 @@ public class MainMenuSelectUI : MonoBehaviour
         
         UpdateMenuDisplay();
     }
+    
+    private void ShowGraphicsElements()
+    {
+        if (resolutionDropdown != null) resolutionDropdown.gameObject.SetActive(true);
+        // if (qualityDropdown != null) qualityDropdown.gameObject.SetActive(true);
+        if (fullscreenToggle != null) fullscreenToggle.gameObject.SetActive(true);
+        if (vsyncToggle != null) vsyncToggle.gameObject.SetActive(true);
+    }
+    
+    private void HideGraphicsElements()
+    {
+        if (resolutionDropdown != null) resolutionDropdown.gameObject.SetActive(false);
+        // if (qualityDropdown != null) qualityDropdown.gameObject.SetActive(false);
+        if (fullscreenToggle != null) fullscreenToggle.gameObject.SetActive(false);
+        if (vsyncToggle != null) vsyncToggle.gameObject.SetActive(false);
+    }
+    
+    private void ShowAudioElements()
+    {
+        if (masterVolumeSlider != null) masterVolumeSlider.gameObject.SetActive(true);
+        if (musicVolumeSlider != null) musicVolumeSlider.gameObject.SetActive(true);
+        if (sfxVolumeSlider != null) sfxVolumeSlider.gameObject.SetActive(true);
+        if (masterVolumeText != null) masterVolumeText.gameObject.SetActive(true);
+        if (musicVolumeText != null) musicVolumeText.gameObject.SetActive(true);
+        if (sfxVolumeText != null) sfxVolumeText.gameObject.SetActive(true);
+    }
+    
+    private void HideAudioElements()
+    {
+        if (masterVolumeSlider != null) masterVolumeSlider.gameObject.SetActive(false);
+        if (musicVolumeSlider != null) musicVolumeSlider.gameObject.SetActive(false);
+        if (sfxVolumeSlider != null) sfxVolumeSlider.gameObject.SetActive(false);
+        if (masterVolumeText != null) masterVolumeText.gameObject.SetActive(false);
+        if (musicVolumeText != null) musicVolumeText.gameObject.SetActive(false);
+        if (sfxVolumeText != null) sfxVolumeText.gameObject.SetActive(false);
+    }
 
     private void GoBack()
     {
         if (menuStack.Count == 0) return;
         
+        // Save settings when leaving a settings submenu
+        SaveSettings();
+        
+        HideAudioElements();
+        HideGraphicsElements();
         // Pop previous menu from stack
         currentMenuOptions = menuStack.Pop();
         currentSelection = 0;
         isInSubmenu = menuStack.Count > 0;
-        
+
         // Update title text
         if (titleText != null)
         {
-            titleText.text = isInSubmenu ? "Submenu" : "Main Menu";
+            titleText.text = isInSubmenu ? "settings" : "main menu";
         }
         
         UpdateMenuDisplay();
+    }
+    
+    private MenuOption GetCurrentSubmenuParent()
+    {
+        if (menuStack.Count == 0) return null;
+        
+        var parentOptions = menuStack.Peek();
+        if (parentOptions == null) return null;
+        
+        // Find which parent option led to current submenu
+        foreach (var option in parentOptions)
+        {
+            if (option.hasSubmenu && option.submenuOptions == currentMenuOptions)
+            {
+                return option;
+            }
+        }
+        return null;
     }
 
     private void UpdateMenuDisplay()
@@ -652,7 +983,7 @@ public class MainMenuSelectUI : MonoBehaviour
         }
 
         // Move selection indicator if available
-        if (selectionIndicator != null && currentSelection >= 0 && currentSelection < enabledOptions.Count)
+        if (currentSelection >= 0 && currentSelection < enabledOptions.Count)
         {
             var selectedOption = enabledOptions[currentSelection];
             if (selectedOption.optionUI != null)
@@ -798,7 +1129,7 @@ public class MainMenuSelectUI : MonoBehaviour
 
     private void StartOnlineMultiplayer()
     {
-        Register.CurrentGameMode = GameMode.OnlineMultiplayer;
+        Register.CurrentGameMode = GameMode.OnlineMultiplayer; 
         Debug.Log("Starting Online Multiplayer game...");
         // Implement online multiplayer logic
         // For now, just show a message
@@ -813,57 +1144,42 @@ public class MainMenuSelectUI : MonoBehaviour
 
     private void OpenGraphicsSettings()
     {
-        Debug.Log("Opening graphics settings...");
-        currentSettingsType = SettingsType.Graphics;
-        OpenSettingsPanel();
+        // Graphics settings are now handled through the submenu system
+        // Find and enter the graphics submenu
+        var settingsOption = menuOptions.Find(option => option.action == MenuAction.Settings);
+        if (settingsOption != null)
+        {
+            var graphicsOption = settingsOption.submenuOptions.Find(option => option.action == MenuAction.Graphics);
+            if (graphicsOption != null && graphicsOption.hasSubmenu)
+            {
+                EnterSubmenu(graphicsOption);
+                Debug.Log("Opening graphics settings...");
+            }
+        }
+        isInSettingsPanel = true;
     }
 
     private void OpenAudioSettings()
     {
-        Debug.Log("Opening audio settings...");
-        currentSettingsType = SettingsType.Audio;
-        OpenSettingsPanel();
+        // Audio settings are now handled through the submenu system
+        // Find and enter the audio submenu
+        var settingsOption = menuOptions.Find(option => option.action == MenuAction.Settings);
+        if (settingsOption != null)
+        {
+            var audioOption = settingsOption.submenuOptions.Find(option => option.action == MenuAction.Audio);
+            if (audioOption != null && audioOption.hasSubmenu)
+            {
+                EnterSubmenu(audioOption);
+                Debug.Log("Opening audio settings...");
+            }
+        }
+        isInSettingsPanel = true;
     }
 
     private void OpenControlsSettings()
     {
         Debug.Log("Opening controls settings...");
-        currentSettingsType = SettingsType.Controls;
-        OpenSettingsPanel();
-    }
-
-    private void OpenSettingsPanel()
-    {
-        if (settingsPanel != null)
-        {
-            settingsPanel.SetActive(true);
-            isInSettingsPanel = true;
-            currentSettingIndex = 0;
-            
-            // Update title based on settings type
-            if (titleText != null)
-            {
-                titleText.text = currentSettingsType.ToString() + " Settings";
-            }
-        }
-    }
-
-    private void CloseSettingsPanel()
-    {
-        if (settingsPanel != null)
-        {
-            settingsPanel.SetActive(false);
-        }
-        
-        isInSettingsPanel = false;
-        currentSettingsType = SettingsType.None;
-        SaveSettings();
-        
-        // Restore title
-        if (titleText != null)
-        {
-            titleText.text = isInSubmenu ? "Settings" : "Main Menu";
-        }
+        // Controls settings can be implemented similarly if needed
     }
 
     public void ResetAudioToDefaults()
@@ -883,10 +1199,10 @@ public class MainMenuSelectUI : MonoBehaviour
     {
         // Reset to default quality
         int defaultQuality = 2; // Medium
-        if (qualityDropdown != null)
-        {
-            qualityDropdown.value = Mathf.Min(defaultQuality, QualitySettings.names.Length - 1);
-        }
+        // if (qualityDropdown != null)
+        // {
+        //     qualityDropdown.value = Mathf.Min(defaultQuality, QualitySettings.names.Length - 1);
+        // }
         SetQuality(defaultQuality);
         
         // Reset fullscreen
@@ -1038,11 +1354,6 @@ public class MainMenuSelectUI : MonoBehaviour
 
     public void ReturnToMainMenu()
     {
-        // Close settings panel if open
-        if (isInSettingsPanel)
-        {
-            CloseSettingsPanel();
-        }
         
         while (menuStack.Count > 0)
         {
@@ -1055,7 +1366,7 @@ public class MainMenuSelectUI : MonoBehaviour
         
         if (titleText != null)
         {
-            titleText.text = "Main Menu";
+            titleText.text = "main menu";
         }
         
         UpdateMenuDisplay();

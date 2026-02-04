@@ -27,10 +27,10 @@ MonoBehaviour:
   zoomDamping: 0.1
   targetOffsetXMultiplier: 0.3
   targetOffsetYMultiplier: 0.2
-  enableOrbit: 0
+  enableOrbit: 1
   orbitSpeed: 45
   orbitRadius: 12
-  orbitHeight: 6
+  orbitHeight: 15
   orbitBobbing: 1
   bobAmplitude: 1.5
   bobFrequency: 0.3

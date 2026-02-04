@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: MediumShake_Preset
   m_EditorClassIdentifier: 
   duration: 0.18
-  positionMagnitude: 0.4
+  positionMagnitude: 0.55
   rotationMagnitude: 1.8
   frequency: 15
   decayCurve:

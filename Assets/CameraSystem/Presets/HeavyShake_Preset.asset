@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: HeavyShake_Preset
   m_EditorClassIdentifier: 
   duration: 0.18
-  positionMagnitude: 0.43
+  positionMagnitude: 0.6
   rotationMagnitude: 2.2
   frequency: 18
   decayCurve:

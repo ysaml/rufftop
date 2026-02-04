@@ -8,7 +8,7 @@ public class Dampener : MonoBehaviour
     {
         BeyMovement bey = collision.GetComponent<BeyMovement>();
 
-        if (bey != null && GameManager.Instance.CurrentState == GameManager.GameStates.InGame)
+        if (bey != null && GameManager.Instance.CurrentState == GameManager.GameStates.InGame && bey.GetState() != BeyState.Fallen)
         {
             bey.Die();
             SoundManager.PlaySound(SoundType.BeyFarDeath, null, 1f);

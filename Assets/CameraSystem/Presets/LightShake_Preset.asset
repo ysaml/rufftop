@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: LightShake_Preset
   m_EditorClassIdentifier: 
   duration: 0.1
-  positionMagnitude: 0.32
+  positionMagnitude: 0.5
   rotationMagnitude: 1
   frequency: 12
   decayCurve:

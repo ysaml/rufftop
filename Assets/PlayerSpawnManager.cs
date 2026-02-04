@@ -134,24 +134,40 @@ public class PlayerSpawnManager : MonoBehaviour
             ui.isLinked = false;
             ui.gameObject.SetActive(false);
             ui.enabled = false;
+            
+            // Update nextSpawnIndex to point to the freed slot for optimal reuse
+            int freedSlotIndex = playerSelectUIs.IndexOf(ui);
+            if (freedSlotIndex >= 0 && freedSlotIndex < nextSpawnIndex)
+            {
+                nextSpawnIndex = freedSlotIndex;
+            }
         }
-        playerCount--;
-        nextSpawnIndex = (nextSpawnIndex - 1 + playerSelectUIs.Count) % playerSelectUIs.Count;
+        
+        if (playerCount > 0)
+        {
+            playerCount--;
+        }
+        
         // Remove the specific instance of the player prefab from the scene
         Destroy(player.gameObject);
 
-        Debug.Log("Player left: " + player.playerIndex);
+        Debug.Log($"Player left: {player.playerIndex}, remaining players: {playerCount}");
         ToastManager.ShowToast($"Player {player.playerIndex + 1} Left!", ToastType.Info, 3f, ToastPosition.Top);
         SoundManager.PlaySound(SoundType.PlayerLeft, null, 1f);
     }
 
     private PlayerSelectUI GetPlayerSelectUI(PlayerInput player)
     {
-        // If PlayerSelectUI should be associated to a particular player, store that mapping in PlayerSelectUI (recommended).
-        // For now, return the first linked UI to preserve original behavior.
+        // Try to find the UI through the PlayerSelectController
+        if (player.TryGetComponent<PlayerSelectController>(out var controller))
+        {
+            return controller.GetCurrentUI();
+        }
+        
+        // Fallback: return the first linked non-AI UI
         foreach (var ui in playerSelectUIs)
         {
-            if (ui != null && ui.isLinked)
+            if (ui != null && ui.isLinked && !ui.isAIPlayer)
             {
                 return ui;
             }
@@ -161,23 +177,27 @@ public class PlayerSpawnManager : MonoBehaviour
 
     public void EnableNumOfAIPlayers(int numAI)
     {
+        // First disable all existing AI players to clean slate
+        DisableAllAIPlayers();
+        
         aiPlayerCount = numAI;
         
-        // Solo game: make an AI if only a single real player is linked
-        int count = 0 ;
-        foreach (var ui in playerSelectUIs)
+        // Find available slots (starting after human players if possible)
+        int count = 0;
+        for (int i = 0; i < playerSelectUIs.Count && count < numAI; i++)
         {
+            var ui = playerSelectUIs[i];
             if (ui != null && !ui.isLinked)
             {
-                if(count >= numAI)
-                    break;
                 ui.SetIsAI(true);
                 ui.enabled = true;
-                ui.setReady(true);
+                ui.SetReady(true);
                 ui.gameObject.SetActive(true);
                 count++;
             }
         }
+        
+        Debug.Log($"Enabled {count} AI players out of {numAI} requested");
     }
 
     public void DisableAllAIPlayers()
@@ -190,10 +210,72 @@ public class PlayerSpawnManager : MonoBehaviour
             {
                 ui.SetIsAI(false);
                 ui.enabled = false;
-                ui.setReady(false);
+                ui.SetReady(false);
                 ui.gameObject.SetActive(false);
             }
         }
+    }
+
+    /// <summary>
+    /// Removes all AI players and remaps human players to start from the beginning slots
+    /// Useful when switching from single player (with AI) to multiplayer
+    /// </summary>
+    public void RemoveAIPlayersAndRemapHumans()
+    {
+        // First, collect all human players
+        List<PlayerSelectController> humanControllers = new List<PlayerSelectController>();
+        
+        foreach (var ui in playerSelectUIs)
+        {
+            if (ui != null && ui.isLinked && !ui.isAIPlayer)
+            {
+                // Find the associated PlayerSelectController
+                var controllers = FindObjectsByType<PlayerSelectController>(FindObjectsSortMode.None);
+                foreach (var controller in controllers)
+                {
+                    if (controller.GetCurrentUI() == ui)
+                    {
+                        humanControllers.Add(controller);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Disable all AI players
+        DisableAllAIPlayers();
+
+        // Clear all UI links temporarily
+        foreach (var ui in playerSelectUIs)
+        {
+            if (ui != null)
+            {
+                ui.isLinked = false;
+                ui.gameObject.SetActive(false);
+                ui.enabled = false;
+            }
+        }
+
+        // Remap human players starting from slot 0
+        for (int i = 0; i < humanControllers.Count && i < playerSelectUIs.Count; i++)
+        {
+            var ui = playerSelectUIs[i];
+            var controller = humanControllers[i];
+            
+            if (ui != null && controller != null)
+            {
+                ui.isLinked = true;
+                ui.gameObject.SetActive(true);
+                ui.enabled = true;
+                ui.SetIsAI(false);
+                controller.SetUI(ui);
+            }
+        }
+
+        // Update nextSpawnIndex to the next available slot after remapped players
+        nextSpawnIndex = humanControllers.Count % playerSelectUIs.Count;
+        
+        Debug.Log($"Remapped {humanControllers.Count} human players, next spawn index: {nextSpawnIndex}");
     }
 
     public List<PlayerSelectUI> GetAllPlayerSelectUIs()
@@ -211,14 +293,73 @@ public class PlayerSpawnManager : MonoBehaviour
 
     public List<PlayerSelectUI> GetAllActivePlayerSelectUIs()
     {
-        List<PlayerSelectUI> allActiveUIs = new List<PlayerSelectUI>();
+        List<PlayerSelectUI> allActiveUIs = new();
         foreach (var ui in playerSelectUIs)
         {
             if (ui != null && ui.isLinked)
             {
                 allActiveUIs.Add(ui);
+            } else if(Register.CurrentGameMode == GameMode.SinglePlayer && ui != null && ui.isAIPlayer)
+            {
+                allActiveUIs.Add(ui);
             }
         }
         return allActiveUIs;
+    }
+
+    public List<PlayerSelectUI> GetAllAIPlayerSelectUIs()
+    {
+        List<PlayerSelectUI> allAIUIs = new();
+        foreach (var ui in playerSelectUIs)
+        {
+            if (ui != null && ui.isAIPlayer)
+            {
+                allAIUIs.Add(ui);
+            }
+        }
+        return allAIUIs;
+    }
+
+    public List<PlayerSelectUI> GetAllHumanPlayerSelectUIs()
+    {
+        List<PlayerSelectUI> humanUIs = new();
+        foreach (var ui in playerSelectUIs)
+        {
+            if (ui != null && ui.isLinked && !ui.isAIPlayer)
+            {
+                humanUIs.Add(ui);
+            }
+        }
+        return humanUIs;
+    }
+
+    public int GetHumanPlayerCount()
+    {
+        return GetAllHumanPlayerSelectUIs().Count;
+    }
+
+    public int GetAIPlayerCount()
+    {
+        return GetAllAIPlayerSelectUIs().Count;
+    }
+
+    /// <summary>
+    /// Switches from single player mode to multiplayer mode by removing AI players and optimizing human player slots
+    /// </summary>
+    public void SwitchToMultiplayerMode()
+    {
+        RemoveAIPlayersAndRemapHumans();
+        Debug.Log("Switched to multiplayer mode - AI players removed, human players remapped");
+    }
+
+    /// <summary>
+    /// Switches to single player mode by ensuring one human player and adding AI as needed
+    /// </summary>
+    public void SwitchToSinglePlayerMode(int numAI = 1)
+    {
+        // If we have more than one human player, we might want to keep only one
+        // But for now, just add AI players to fill slots
+        EnableNumOfAIPlayers(numAI);
+        Debug.Log($"Switched to single player mode with {numAI} AI player(s)");
     }
 }

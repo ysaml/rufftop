@@ -19831,6 +19831,7 @@ MonoBehaviour:
   alignRayOffset: 0.5
   objectsToAddColliders:
   - {fileID: 8001300865936765531}
+  selfRigidbody: {fileID: 0}
   smokeTrailPrefab: {fileID: 7778630935114561253}
   currentDamageAmount: 0
 --- !u!135 &7967391089866565415
@@ -19877,6 +19878,11 @@ MonoBehaviour:
   defensiveRange: 12
   shieldHealthThreshold: 0.4
   criticalHealthThreshold: 0.2
+  arenaRadius: 15
+  safeZoneRadius: 12
+  dangerZoneRadius: 14
+  boundaryAvoidanceStrength: 2
+  centerPullStrength: 0.5
   dashCooldownBuffer: 0.5
   shieldCooldownBuffer: 0.5
   dashChanceWhenClose: 0.7
@@ -20642,7 +20648,7 @@ ParticleSystem:
     sphericalDirectionAmount: 0
     randomPositionAmount: 0
     radius:
-      value: 0.2
+      value: 0.5
       mode: 0
       spread: 0
       speed:

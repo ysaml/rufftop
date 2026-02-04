@@ -252,6 +252,7 @@ public class GameManager : MonoBehaviour
         }
         
         isChecking = true;
+        ReadyAIPlayers(playerSpawnManager.GetAllAIPlayerSelectUIs());
         
         List<PlayerSelectUI> activePlayers = playerSpawnManager.GetAllActivePlayerSelectUIs();
         if (activePlayers == null || activePlayers.Count == 0)
@@ -299,7 +300,18 @@ public class GameManager : MonoBehaviour
         gameStartCoroutine = StartCoroutine(StartGame());
         checkingCoroutine = null;
     }
-
+    private void ReadyAIPlayers(List<PlayerSelectUI> playerSelectUIs)
+    {
+        if (playerSelectUIs == null) return;
+        
+        foreach (var ui in playerSelectUIs)
+        {
+            if (ui != null && ui.isAIPlayer && !ui.IsReady())
+            {
+                ui.SetReady(true);
+            }
+        }
+    }
     private bool AreAllPlayersReady(List<PlayerSelectUI> playerSelectUIs)
     {
         if (playerSelectUIs == null) return false;
@@ -386,6 +398,7 @@ public class GameManager : MonoBehaviour
 
     public void StartLocalMultiplayer()
     {
+        playerSpawnManager.RemoveAIPlayersAndRemapHumans();
         CharacterSelect();
     }
 
@@ -436,8 +449,8 @@ public class GameManager : MonoBehaviour
             SoundManager.PlaySound(SoundType.GameWinner, null, 0.7f);
             
             AdvancedCameraController.Instance.TriggerVictory(lastStanding.transform);
-            if (resetDelayCoroutine != null) StopCoroutine(resetDelayCoroutine);
-            resetDelayCoroutine = StartCoroutine(ResetAfterDelay(WINNER_DELAY));
+            // if (resetDelayCoroutine != null) StopCoroutine(resetDelayCoroutine);
+            // resetDelayCoroutine = StartCoroutine(ResetAfterDelay(WINNER_DELAY));
         }
     }
 
@@ -469,7 +482,7 @@ public class GameManager : MonoBehaviour
         // Return to character select
         CharacterSelect();
         // Reset all players
-        List<PlayerSelectUI> playerSelectUIs = playerSpawnManager.GetAllPlayerSelectUIs();
+        playerSelectUIs = playerSpawnManager.GetAllActivePlayerSelectUIs();
         if (playerSelectUIs != null)
         {
             foreach (var ui in playerSelectUIs)

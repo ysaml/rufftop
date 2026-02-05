@@ -405,6 +405,7 @@ public class ImpactManager : MonoBehaviour
     {
         ImpactProfile profile = ActiveProfile ?? new ImpactProfile();
         HitInfo hitInfo = new HitInfo();
+        hitInfo.attackerName = attacker.name;
 
         // Base impact force from profile
         float force = profile.baseForce;
@@ -643,10 +644,40 @@ public class ImpactManager : MonoBehaviour
 
     private void LogImpactDetails(Vector3 position, float force1, float force2, ImpactIntensity intensity, HitInfo hit1, HitInfo hit2)
     {
-        string critText = (hit1.wasCritical || hit2.wasCritical) ? " [CRITICAL]" : "";
-        string glanceText = (hit1.wasGlancing || hit2.wasGlancing) ? " [GLANCING]" : "";
-        Debug.Log($"[ImpactManager] Impact at {position:F2}{critText}{glanceText}\n" +
-                  $"  Forces: {force1:F2} / {force2:F2} | Intensity: {intensity} | Combo: {currentCombo}x");
+        string specialText = string.Empty;
+        
+        // Check for glancing blows first
+        if (hit1.wasGlancing)
+        {
+            specialText = $"{{wavy}}{hit1.attackerName} [GLANCING]{{/wavy}} ";
+        }
+        else if (hit2.wasGlancing)
+        {
+            specialText = $"{{wavy}}{hit2.attackerName} [GLANCING]{{/wavy}} ";
+        }
+        
+        // Check for critical hits (can override glancing display)
+        if (hit1.wasCritical)
+        {
+            specialText = $"{{shake}}{hit1.attackerName} CRITICAL! {hit1.damage:F2} dmg{{/shake}} ";
+        }
+        else if (hit2.wasCritical)
+        {
+            specialText = $"{{shake}}{hit2.attackerName} CRITICAL! {hit2.damage:F2} dmg{{/shake}} ";
+        }
+        
+        // Build the complete message with intensity-based effects
+        string intensityText = intensity switch
+        {
+            ImpactIntensity.Critical => $"{{pulse}}CRITICAL IMPACT{{/pulse}}",
+            ImpactIntensity.Heavy => $"{{wavy}}HEAVY IMPACT{{/wavy}}",
+            ImpactIntensity.Normal => "NORMAL IMPACT",
+            _ => "light impact"
+        };
+        
+        string message = $"{specialText}[{intensityText}] - combo: {currentCombo}x";
+        
+        InGameLogger.Instance.Log(message);
     }
 
     private IEnumerator ImpactCooldown()
@@ -657,6 +688,7 @@ public class ImpactManager : MonoBehaviour
 
     private struct HitInfo
     {
+        public string attackerName;
         public bool wasCritical;
         public bool wasGlancing;
         public float force;

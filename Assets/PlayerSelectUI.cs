@@ -35,7 +35,7 @@ public class PlayerSelectUI : MonoBehaviour
     [Header("Info Display")]
     [SerializeField] private GameObject Popup;
     [SerializeField] private TextMeshProUGUI popupInfoText;
-    [SerializeField] private ScrollingTextController scrollingTextController;
+    [SerializeField] private HeadlineController headlineController;
     
     [Header("Parts Info Texts")]
     [SerializeField] private TextMeshProUGUI crownInfoText;
@@ -151,7 +151,7 @@ public class PlayerSelectUI : MonoBehaviour
         AttachUIToRow(row);
         GetNewParts();
 
-        ApplyRandomSelection();
+        ApplyLowcostSelection();
         UpdateScore();
         UpdateCoins();
     }
@@ -203,20 +203,17 @@ public class PlayerSelectUI : MonoBehaviour
         
         int targetPoints = mainBey.getPoints;
         StringBuilder sb = new();
+        // clear headline first
         if(mainBey.IsWinner)
         {
-            sb.AppendLine($"<color=green>{mainBey.getBeyName} is the winner!</color>");
-            sb.AppendLine($"{targetPoints}+(1) points");
-            scrollingTextController.SetText(sb.ToString(), ScrollingTextController.TextType.Winner);
-        } else if(mainBey.getPoints != 0)
+            sb.AppendLine($"winner! {targetPoints-1}+(1) points");
+            headlineController.ShowWinner(sb.ToString());
+            headlineController.StartInfiniteCycle();
+        } else
         {
-            sb.AppendLine($"{mainBey.getBeyName} has {targetPoints} points");
-            scrollingTextController.SetText(sb.ToString(), ScrollingTextController.TextType.Info);
-        }
-        else
-        {
-            sb.AppendLine(Register.GetRandomTip());
-            scrollingTextController.SetText(sb.ToString(), ScrollingTextController.TextType.Info);
+            sb.AppendLine($"{targetPoints} points");
+            headlineController.ShowTextInfiniteCycle(sb.ToString(), HeadlineController.TextEffect.None);
+            headlineController.StartInfiniteCycle();
         }
         if (targetPoints == displayedPoints) return;
     }
@@ -340,9 +337,10 @@ public class PlayerSelectUI : MonoBehaviour
         if (parts == null || holder == null) return;
         foreach (var part in parts)
         {
+            Vector3 originalScale = part.transform.localScale;
             part.transform.SetParent(holder.transform);
             part.transform.SetPositionAndRotation(holder.transform.position, holder.transform.rotation);
-            part.transform.localScale = Vector3.one;
+            part.transform.localScale = originalScale;
         }
     }
 
@@ -390,6 +388,28 @@ public class PlayerSelectUI : MonoBehaviour
         ApplySelection(false);
     }
 
+    void ApplyLowcostSelection()
+    {
+        for (int i = 0; i < selectedColsPerRow.Count; i++)
+        {
+            int rowLen = GetRowLength(i);
+            int minCostIndex = 0;
+            float minCost = float.MaxValue;
+
+            for (int colIndex = 0; colIndex < rowLen; colIndex++)
+            {
+                float cost = GetPartCostAt(i, colIndex);
+                if (cost < minCost)
+                {
+                    minCost = cost;
+                    minCostIndex = colIndex;
+                }
+            }
+            selectedColsPerRow[i] = minCostIndex;
+        }
+        ApplySelection(false);
+    }
+
     public void CalculateUI()
     {
         var enabledOpts = GetEnabledOptions();
@@ -420,6 +440,8 @@ public class PlayerSelectUI : MonoBehaviour
         if(totalCost > mainBey.getCoins)
         {
             totalCostText.color = Color.red;
+            headlineController.ShowAlert("not enough coins!", 2f );
+            SoundManager.PlaySound(SoundType.UIError, null, 0.7f);
         }
         else
         {
@@ -693,75 +715,40 @@ public class PlayerSelectUI : MonoBehaviour
 
         for (int i = 0; i < enabledOpts.Count; i++)
         {
-            float scale = (i == row) ? 1.1f : 1.0f;
-            enabledOpts[i].uiRow.transform.localScale = Vector3.one * scale;
+            enabledOpts[i].uiRow.transform.localScale = Vector3.one * (i == row ? 1.1f : 1.0f);
 
             if (useRow && i != row) continue;
 
-            var opt = enabledOpts[i];
             int selCol = selectedColsPerRow.ContainsKey(i) ? selectedColsPerRow[i] : 0;
             selCol = Mathf.Clamp(selCol, 0, Mathf.Max(0, GetRowLength(i) - 1));
-            switch (opt.type)
+
+            switch (enabledOpts[i].type)
             {
-                case SelectionOption.OptionType.Crown:
-                    if (crown != null && crown.Count > 0)
-                    {
-                        foreach (var part in crown) 
-                        {
-                            part.gameObject.SetActive(false);
-                        }
-                        crown[selCol].gameObject.SetActive(true);
-                        ShakeSelected(crown[selCol].transform);
-                        DisplayCrownInfo(crown[selCol]);
-                    }
-                    break;
-                case SelectionOption.OptionType.Link:
-                    if (link != null && link.Count > 0)
-                    {
-                        foreach (var part in link) 
-                        {
-                            part.gameObject.SetActive(false);
-                        }
-                        link[selCol].gameObject.SetActive(true);
-                        ShakeSelected(link[selCol].transform);
-                        DisplayLinkInfo(link[selCol]);
-                    }
-                    break;
-                case SelectionOption.OptionType.Driver:
-                    if (driver != null && driver.Count > 0)
-                    {
-                        foreach (var part in driver) 
-                        {
-                            part.gameObject.SetActive(false);
-                        }
-                        driver[selCol].gameObject.SetActive(true);
-                        ShakeSelected(driver[selCol].transform);
-                        DisplayDriverInfo(driver[selCol]);
-                    }
-                    break;
-                case SelectionOption.OptionType.Bling:
-                    if (bling != null && bling.Count > 0)
-                    {
-                        foreach (var part in bling) 
-                        {
-                            part.gameObject.SetActive(false);
-                        }
-                        bling[selCol].gameObject.SetActive(true);
-                        ShakeSelected(bling[selCol].transform);
-                        DisplayBlingInfo(bling[selCol]);
-                    }
-                    break;
-                case SelectionOption.OptionType.Finish:
-                    // No part to apply
-                    HidePartInfo();
-                    break;
+                case SelectionOption.OptionType.Crown:  ActivatePart(crown, selCol, DisplayCrownInfo); break;
+                case SelectionOption.OptionType.Link:    ActivatePart(link, selCol, DisplayLinkInfo); break;
+                case SelectionOption.OptionType.Driver:  ActivatePart(driver, selCol, DisplayDriverInfo); break;
+                case SelectionOption.OptionType.Bling:   ActivatePart(bling, selCol, DisplayBlingInfo); break;
+                case SelectionOption.OptionType.Finish:  HidePartInfo(); break;
             }
         }
-        
+
         ShakeSelected(playerSelectUI.transform);
         CheckForBrokenParts();
         CalculateUI();
         UpdateBeyName();
+    }
+
+    private void ActivatePart<T>(List<T> parts, int selectedIndex, System.Func<T, bool> displayInfo) where T : MonoBehaviour
+    {
+        if (parts == null || parts.Count <= 0) return;
+
+        for (int i = 0; i < parts.Count; i++)
+            parts[i].gameObject.SetActive(i == selectedIndex);
+
+        var selected = parts[selectedIndex];
+        ShakeSelected(selected.transform);
+        displayInfo(selected);
+        ParticleEffectManager.Instance.PlayEffect(selected.transform.position, ParticleEffectType.Spark);
     }
     void UpdateBeyName()
     {
@@ -1014,7 +1001,6 @@ public class PlayerSelectUI : MonoBehaviour
         ApplySelection(false);
 
         // OpenBlingShop();
-        
         UpdateScore();
         UpdateCoins();
         SoundManager.PlaySound(SoundType.UIShopStart, null, 0.7f);

@@ -320,6 +320,7 @@ public class BeyMovement : MonoBehaviour
         shieldBreakEffect.Stop();
         shieldObject.SetActive(false);
         lowShield = true;
+        winner = false;
         Debug.Log($"{beyName} {gameObject.name} blade reset.");
     }
 
@@ -645,9 +646,7 @@ public class BeyMovement : MonoBehaviour
     public void Die()
     {
         if(CurrentState.Equals(BeyState.Offline)) return;
-        winner = false;
         ResetBlade();
-        
         AdvancedCameraController.Instance.Shake(0.5f, 0.5f);
         SoundManager.PlaySound(SoundType.BeyFall, null, 0.7f);
         ParticleEffectManager.Instance.PlayEffect(transform.position, ParticleEffectType.Death);
@@ -660,7 +659,6 @@ public class BeyMovement : MonoBehaviour
         winner = true;
         AddPoints(1);
         AddCoins(60 + crown.materialProperties.flatCoinBonus + link.materialProperties.flatCoinBonus + driver.materialProperties.flatCoinBonus); // TODO Implement Gold passive ability
-        ToastManager.ShowToast($"{beyName} is the winner! +2 points", ToastType.Success, 5f, ToastPosition.TopLeft);
     }
 
     public void SetState(BeyState state)

@@ -375,6 +375,7 @@ public class GameManager : MonoBehaviour
             countdownText.text = "GO!";
             SoundManager.PlaySound(SoundType.GameStart, null, 1.2f);
             AdvancedCameraController.Instance.StartFollow();
+            InGameUIController.Instance.StartSequence();
             OnCountdownComplete();
             yield return _wait1_0;
             countdownText.gameObject.SetActive(false);
@@ -447,8 +448,8 @@ public class GameManager : MonoBehaviour
             hasWinner = true;
             lastStanding.Winner();
             SoundManager.PlaySound(SoundType.GameWinner, null, 0.7f);
-            
             AdvancedCameraController.Instance.TriggerVictory(lastStanding.transform);
+            InGameLogger.Instance.LogSuccess($"{{shake}}{lastStanding.getBeyName} WINS!{{/shake}} {{pulse}}Victory!{{/pulse}}");
             // if (resetDelayCoroutine != null) StopCoroutine(resetDelayCoroutine);
             // resetDelayCoroutine = StartCoroutine(ResetAfterDelay(WINNER_DELAY));
         }
@@ -467,6 +468,7 @@ public class GameManager : MonoBehaviour
     {
         if (playerSpawnManager == null) return;
         
+        InGameUIController.Instance.StopSequence();
         // Stop all running coroutines
         StopAllGameCoroutines();
         

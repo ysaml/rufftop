@@ -9,7 +9,8 @@ public enum ParticleEffectType
     HeavyImpact,
     ExplosiveImpact,
     Death,
-    Smoke
+    Smoke,
+    Spark,
 }
 
 public class ParticleEffectManager : MonoBehaviour

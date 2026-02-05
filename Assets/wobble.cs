@@ -6,6 +6,11 @@ public class wobble : MonoBehaviour
     public Vector3 wobbleAmplitude = new Vector3(5f, 3f, 2f);
     public Vector3 wobbleFrequency = new Vector3(1f, 1.2f, 0.8f);
 
+    [Header("Constant Rotation")]
+    public bool enableConstantRotation = false;
+    [Tooltip("Rotation speed in degrees per second for each axis")]
+    public Vector3 rotationSpeed = new Vector3(0f, 90f, 0f);
+
     [Tooltip("If true the rotation is applied in local space, otherwise world space.")]
     public bool useLocalRotation = true;
 
@@ -27,7 +32,13 @@ public class wobble : MonoBehaviour
             Mathf.Sin((t + 0.6f) * wobbleFrequency.z * Mathf.PI * 2f) * wobbleAmplitude.z
         );
         
-        Vector3 targetRotation = initialRotation + oscillation;
+        Vector3 constantRotation = Vector3.zero;
+        if (enableConstantRotation)
+        {
+            constantRotation = rotationSpeed * t;
+        }
+        
+        Vector3 targetRotation = initialRotation + oscillation + constantRotation;
         
         if (useLocalRotation)
             transform.localEulerAngles = targetRotation;

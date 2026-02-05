@@ -6,6 +6,7 @@ using TMPro;
 using SmallHedge.SoundManager;
 using UnityEngine.PlayerLoop;
 using UnityEngine.UI;
+using System.Text;
 
 public class PlayerSelectUI : MonoBehaviour
 {
@@ -26,7 +27,7 @@ public class PlayerSelectUI : MonoBehaviour
     #region Serialized Fields
     [Header("UI Elements")]
     [SerializeField] private GameObject playerSelectUI;
-    [SerializeField] private TextMeshProUGUI pointsText;
+    // [SerializeField] private TextMeshProUGUI pointsText;
     [SerializeField] private TextMeshProUGUI coinsText;
     [SerializeField] private List<SelectionOption> availableOptions = new List<SelectionOption>();
     [SerializeField] private GameObject playerJoin;
@@ -34,6 +35,7 @@ public class PlayerSelectUI : MonoBehaviour
     [Header("Info Display")]
     [SerializeField] private GameObject Popup;
     [SerializeField] private TextMeshProUGUI popupInfoText;
+    [SerializeField] private ScrollingTextController scrollingTextController;
     
     [Header("Parts Info Texts")]
     [SerializeField] private TextMeshProUGUI crownInfoText;
@@ -200,24 +202,23 @@ public class PlayerSelectUI : MonoBehaviour
         if (mainBey == null) return;
         
         int targetPoints = mainBey.getPoints;
+        StringBuilder sb = new();
+        if(mainBey.IsWinner)
+        {
+            sb.AppendLine($"<color=green>{mainBey.getBeyName} is the winner!</color>");
+            sb.AppendLine($"{targetPoints}+(1) points");
+            scrollingTextController.SetText(sb.ToString(), ScrollingTextController.TextType.Winner);
+        } else if(mainBey.getPoints != 0)
+        {
+            sb.AppendLine($"{mainBey.getBeyName} has {targetPoints} points");
+            scrollingTextController.SetText(sb.ToString(), ScrollingTextController.TextType.Info);
+        }
+        else
+        {
+            sb.AppendLine(Register.GetRandomTip());
+            scrollingTextController.SetText(sb.ToString(), ScrollingTextController.TextType.Info);
+        }
         if (targetPoints == displayedPoints) return;
-        
-        if (pointsAnimCoroutine != null)
-            StopCoroutine(pointsAnimCoroutine);
-        
-        if (gameObject.activeInHierarchy) 
-            pointsAnimCoroutine = StartCoroutine(AnimateValue(
-                displayedPoints,
-                targetPoints,
-                0.5f,
-                (value) => {
-                    displayedPoints = value;
-                    if (pointsText != null) {
-                        pointsText.text = value.ToString();
-                        ShakeText(pointsText);
-                    }
-                }
-            ));
     }
 
     public void UpdateCoins()
@@ -416,6 +417,14 @@ public class PlayerSelectUI : MonoBehaviour
         spinSlider.value = totalSpin;
         resistanceSlider.value = totalResistance;
         
+        if(totalCost > mainBey.getCoins)
+        {
+            totalCostText.color = Color.red;
+        }
+        else
+        {
+            totalCostText.color = Color.black;
+        }
         totalCostText.text = $"₱{totalCost:0.##}";
         this.totalCost = totalCost;
     }
@@ -944,7 +953,7 @@ public class PlayerSelectUI : MonoBehaviour
         isInGame = true;
         beyHolder.transform.GetChild(0).SetParent(null, true);
         selectedBey.transform.localScale = Vector3.one;
-        selectedBey.setBeyName(beyNameText.text);
+        selectedBey.SetBeyName(beyNameText.text);
         selectedBey.Initialize(GetTotalSpin(), GetTotalWeight(), GetTotalResistance(), beyNameText.text, isAI);
         
         // Get selected parts by finding their option indices dynamically

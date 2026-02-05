@@ -8,7 +8,7 @@ using UnityEngine.UI;
 public class GameManager : MonoBehaviour
 {
     #region Constants
-    private const float COUNTDOWN_DURATION = 3f;
+    private const float COUNTDOWN_DURATION = 2f;
     private const float COUNTDOWN_NUMBER_DELAY = 1f;
     private const float GAME_START_DELAY = 1f;
     private const float CHARACTER_SELECT_DELAY = 0.1f;
@@ -445,7 +445,7 @@ public class GameManager : MonoBehaviour
         if (activePlayers == 1 && lastStanding != null)
         {
             hasWinner = true;
-            lastStanding.winner();
+            lastStanding.Winner();
             SoundManager.PlaySound(SoundType.GameWinner, null, 0.7f);
             
             AdvancedCameraController.Instance.TriggerVictory(lastStanding.transform);

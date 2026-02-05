@@ -42,7 +42,10 @@ public class BeyMovement : MonoBehaviour
     public void DeductPoints(int amount)
     {
         points = Mathf.Max(0, points - amount);
+        
     }
+    [SerializeField] bool winner = false;
+    public bool IsWinner => winner;
     [Header("Bey UI")]
     [SerializeField] string beyName = "DefaultBey";
     public string getBeyName => beyName;
@@ -57,7 +60,7 @@ public class BeyMovement : MonoBehaviour
     float shieldRegenTimer = 0f; // countdown timer
     Coroutine shieldRegenCoroutine;
 
-    public string setBeyName(string value)
+    public string SetBeyName(string value)
     {
         beyName = value;
         return beyName;
@@ -96,8 +99,10 @@ public class BeyMovement : MonoBehaviour
     [SerializeField] float initialDashCooldown = 3f;
     float shieldCooldown = 3f;
     public float GetCurrentShieldCooldown => shieldCooldown;
+    public float GetInitialShieldCooldown => initialShieldCooldown;
     float dashCooldown = 3f;
     public float GetCurrentDashCooldown => dashCooldown;
+    public float GetInitialDashCooldown => initialDashCooldown;
     
     [Header("Buffer System")]
     [SerializeField] float inputBufferTime = 0.2f; // Buffer window in seconds
@@ -640,17 +645,20 @@ public class BeyMovement : MonoBehaviour
     public void Die()
     {
         if(CurrentState.Equals(BeyState.Offline)) return;
+        winner = false;
+        ResetBlade();
+        
         AdvancedCameraController.Instance.Shake(0.5f, 0.5f);
         SoundManager.PlaySound(SoundType.BeyFall, null, 0.7f);
         ParticleEffectManager.Instance.PlayEffect(transform.position, ParticleEffectType.Death);
-        ResetBlade();
         GameManager.Instance.CheckForWinner();
         AddCoins(30 + crown.materialProperties.flatCoinBonus + link.materialProperties.flatCoinBonus + driver.materialProperties.flatCoinBonus); // TODO Implement Gold passive ability
     }
 
-    public void winner()
+    public void Winner()
     {
-        AddPoints(2);
+        winner = true;
+        AddPoints(1);
         AddCoins(60 + crown.materialProperties.flatCoinBonus + link.materialProperties.flatCoinBonus + driver.materialProperties.flatCoinBonus); // TODO Implement Gold passive ability
         ToastManager.ShowToast($"{beyName} is the winner! +2 points", ToastType.Success, 5f, ToastPosition.TopLeft);
     }
@@ -677,7 +685,7 @@ public class BeyMovement : MonoBehaviour
         // Reset shield regeneration timer on impact
         shieldRegenTimer = shieldRegenDelay;
         if(IsShielding) {
-            PopupSystem.Instance.ShowPopup("parried", transform.position, PopupSystem.PopupMode.Move);
+            PopupSystem.Instance.ShowPopup("parried", transform.position, PopupSystem.PopupMode.Move, Color.darkCyan);
         } else {
             // Start recovery timer
             recoveryTimer = recoveryDuration;
@@ -694,7 +702,7 @@ public class BeyMovement : MonoBehaviour
     {
         onShieldBreak.Invoke(this);
         lowShield = true;
-        PopupSystem.Instance.ShowPopup("BREAK!", transform.position, PopupSystem.PopupMode.Shake);
+        PopupSystem.Instance.ShowPopup("BREAK!", transform.position, PopupSystem.PopupMode.Shake, Color.red);
         shieldBreakEffect.Play();
     }
 

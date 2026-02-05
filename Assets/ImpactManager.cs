@@ -615,7 +615,7 @@ public class ImpactManager : MonoBehaviour
             float volume = effects.baseVolume;
             if (wasCritical) volume = Mathf.Min(1f, volume * 1.3f);
             
-            SoundManager.PlaySound(SoundType.BeyHit, null, volume);
+            SoundManager.PlaySound(SoundType.BeyHit, null, volume, pitch);
         }
     }
 

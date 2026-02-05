@@ -329,7 +329,8 @@ public class PartsManager : MonoBehaviour
         
         for (int i = 0; i < renderers.Length; i++)
         {
-            renderers[i].sharedMaterial = material;
+            // Remove all existing materials and apply only the new one
+            renderers[i].sharedMaterials = new Material[] { material };
             renderers[i].gameObject.layer = beyLayerMask;
         }
     }

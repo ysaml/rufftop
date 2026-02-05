@@ -142,6 +142,7 @@ public class MainMenuController : MonoBehaviour
         mainMenuSelectUI.LinkPlayer(playerInput);
         currentMenuPlayer = playerInput;
 
+
         // Set up the player's controller
         if (playerInput.TryGetComponent<MainMenuPlayerController>(out var controller))
         {

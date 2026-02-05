@@ -39,6 +39,7 @@ public class AbilityUI : MonoBehaviour
         public Image dashCooldownImage;
         public Image shieldCooldownImage;
         public Slider shieldBarSlider;
+        
     }
     void OnEnable()
     {
@@ -90,7 +91,6 @@ public class AbilityUI : MonoBehaviour
 //  TODO: use listener to update positions and remove listener when not needed ???
     void UpdateIndicatorPositions()
     {
-
         foreach (var abilityIndicator in abilityIndicators)
         {
             if (!abilityIndicator.abilityIndicatorObject.activeSelf)
@@ -201,13 +201,57 @@ public class AbilityUI : MonoBehaviour
         }
     }
 
+    IEnumerator StartCooldownDash(AbilityIndicator abilityIndicator, BeyMovement beyMovement)
+    {
+        // Get the actual cooldown duration from BeyMovement at the time of activation
+        float cooldownDuration = beyMovement.GetInitialDashCooldown;
+        abilityIndicator.dashCooldownImage.fillAmount = 0f;
+        
+        
+        float timer = 0f;
+        while (timer < cooldownDuration)
+        {
+            timer += Time.deltaTime;
+            float progress = Mathf.Clamp01(timer / cooldownDuration);
+            abilityIndicator.dashCooldownImage.fillAmount = progress;
+            
+            
+            yield return null;
+        }
+        
+        // Ensure final values
+        abilityIndicator.dashCooldownImage.fillAmount = 1f;
+    }
+
+    IEnumerator StartCooldownShield(AbilityIndicator abilityIndicator, BeyMovement beyMovement)
+    {
+        // Get the actual cooldown duration from BeyMovement at the time of activation
+        float cooldownDuration = beyMovement.GetInitialShieldCooldown;
+        abilityIndicator.shieldCooldownImage.fillAmount = 0f;
+        
+        
+        float timer = 0f;
+        while (timer < cooldownDuration)
+        {
+            timer += Time.deltaTime;
+            float progress = Mathf.Clamp01(timer / cooldownDuration);
+            abilityIndicator.shieldCooldownImage.fillAmount = progress;
+            
+            
+            yield return null;
+        }
+        
+        // Ensure final values
+        abilityIndicator.shieldCooldownImage.fillAmount = 1f;
+    }
+
     public void UpdateDashAbilityUI(BeyMovement beyMovement)
     {
         foreach (var ability in abilityIndicators)
         {
             if (beyMovement.name == ability.playerName)
             {
-                StartCoroutine(StartCooldownDash(ability));
+                StartCoroutine(StartCooldownDash(ability, beyMovement));
             }
         }
     }
@@ -218,69 +262,9 @@ public class AbilityUI : MonoBehaviour
         {
             if (beyMovement.name == ability.playerName)
             {
-                StartCoroutine(StartCooldownShield(ability));
+                StartCoroutine(StartCooldownShield(ability, beyMovement));
             }
         }
-    }
-
-    IEnumerator StartCooldownDash(AbilityIndicator abilityIndicator)
-    {
-        abilityIndicator.dashCooldownImage.fillAmount = 0f;
-        
-        // Find the corresponding BeyMovement to get initial cooldown
-        BeyMovement beyMovement = null;
-        foreach (var bey in beyMovements)
-        {
-            if (bey.name == abilityIndicator.playerName)
-            {
-                beyMovement = bey;
-                break;
-            }
-        }
-        
-        if (beyMovement == null) yield break;
-        
-        float initialCooldown = beyMovement.GetCurrentDashCooldown;
-        float timer = initialCooldown;
-        
-        while (timer > 0f)
-        {
-            timer -= Time.deltaTime;
-            abilityIndicator.dashCooldownImage.fillAmount = Mathf.Clamp01(1f - (timer / initialCooldown));
-            yield return null;
-        }
-        
-        abilityIndicator.dashCooldownImage.fillAmount = 1f;
-    }
-
-    IEnumerator StartCooldownShield(AbilityIndicator abilityIndicator)
-    {
-        abilityIndicator.shieldCooldownImage.fillAmount = 0f;
-        
-        // Find the corresponding BeyMovement to get initial cooldown
-        BeyMovement beyMovement = null;
-        foreach (var bey in beyMovements)
-        {
-            if (bey.name == abilityIndicator.playerName)
-            {
-                beyMovement = bey;
-                break;
-            }
-        }
-        
-        if (beyMovement == null) yield break;
-        
-        float initialCooldown = beyMovement.GetCurrentShieldCooldown;
-        float timer = initialCooldown;
-        
-        while (timer > 0f)
-        {
-            timer -= Time.deltaTime;
-            abilityIndicator.shieldCooldownImage.fillAmount = Mathf.Clamp01(1f - (timer / initialCooldown));
-            yield return null;
-        }
-        
-        abilityIndicator.shieldCooldownImage.fillAmount = 1f;
     }
 
     public void OnShieldBreak(BeyMovement beyMovement)

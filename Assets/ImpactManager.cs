@@ -649,28 +649,28 @@ public class ImpactManager : MonoBehaviour
         // Check for glancing blows first
         if (hit1.wasGlancing)
         {
-            specialText = $"{{wavy}}{hit1.attackerName} [GLANCING]{{/wavy}} ";
+            specialText = $"#wavy#{hit1.attackerName} [GLANCING]#/wavy# ";
         }
         else if (hit2.wasGlancing)
         {
-            specialText = $"{{wavy}}{hit2.attackerName} [GLANCING]{{/wavy}} ";
+            specialText = $"#wavy#{hit2.attackerName} [GLANCING]#/wavy# ";
         }
         
         // Check for critical hits (can override glancing display)
         if (hit1.wasCritical)
         {
-            specialText = $"{{shake}}{hit1.attackerName} CRITICAL! {hit1.damage:F2} dmg{{/shake}} ";
+            specialText = $"#shake#{hit1.attackerName} CRITICAL! {hit1.damage:F2} dmg#/shake# ";
         }
         else if (hit2.wasCritical)
         {
-            specialText = $"{{shake}}{hit2.attackerName} CRITICAL! {hit2.damage:F2} dmg{{/shake}} ";
+            specialText = $"#shake#{hit2.attackerName} CRITICAL! {hit2.damage:F2} dmg#/shake# ";
         }
         
         // Build the complete message with intensity-based effects
         string intensityText = intensity switch
         {
-            ImpactIntensity.Critical => $"{{pulse}}CRITICAL IMPACT{{/pulse}}",
-            ImpactIntensity.Heavy => $"{{wavy}}HEAVY IMPACT{{/wavy}}",
+            ImpactIntensity.Critical => $"#pulse#CRITICAL IMPACT#/pulse#",
+            ImpactIntensity.Heavy => $"#wavy#HEAVY IMPACT#/wavy#",
             ImpactIntensity.Normal => "NORMAL IMPACT",
             _ => "light impact"
         };

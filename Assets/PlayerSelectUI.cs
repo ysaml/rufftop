@@ -80,6 +80,12 @@ public class PlayerSelectUI : MonoBehaviour
     [SerializeField] private Slider resistanceSlider;
     [SerializeField] private TextMeshProUGUI beyNameText;
     
+    [Header("Main Menu Return")]
+    [SerializeField] private float quickPressThreshold = 0.3f;
+    [SerializeField] private float countdownDuration = 3f;
+    [SerializeField] private Image countdownProgressImage;
+    [SerializeField] private GameObject countdownUI;
+    
     #endregion
 
     #region Constants
@@ -92,11 +98,16 @@ public class PlayerSelectUI : MonoBehaviour
     private int row = 0;
     private int col = 0;
     private int totalCost = 0;
-    private bool axisInUse = false;
     private bool isReady = false;
     private bool isInGame = false;
     private bool isInitialBey = true;
     private string lastFinalInfoText = "";
+    
+    // Cancel button tracking for SSBU-style behavior using Input System
+    private bool isCancelHeld = false;
+    private bool isCountdownActive = false;
+    private Coroutine countdownCoroutine = null;
+    private Coroutine longPressCheckCoroutine = null;
     
     private Dictionary<int, int> selectedColsPerRow = new Dictionary<int, int>();
     private Dictionary<SelectionOption.OptionType, int> optionTypeToIndex = new Dictionary<SelectionOption.OptionType, int>();
@@ -441,7 +452,6 @@ public class PlayerSelectUI : MonoBehaviour
         {
             totalCostText.color = Color.red;
             headlineController.ShowAlert("not enough coins!", 2f );
-            SoundManager.PlaySound(SoundType.UIError, null, 0.7f);
         }
         else
         {
@@ -548,22 +558,16 @@ public class PlayerSelectUI : MonoBehaviour
     #endregion
 
     #region Input Handling
-    public void OnMove(InputValue input)
+    public void OnMove(InputAction.CallbackContext context)
     {
+        // 1. Basic Checks
         if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
         if (isInGame) return;
-        Vector2 v = input.Get<Vector2>();
+        // Only process move input on relevant phases to avoid reacting on every callback phase.
+        if (!context.performed && !context.canceled) return;
 
-        bool significant = Mathf.Abs(v.x) > INPUT_DEADZONE || Mathf.Abs(v.y) > INPUT_DEADZONE;
-        if (!significant)
-        {
-            axisInUse = false;
-            return;
-        }
-
-        if (axisInUse) return;
-        axisInUse = true;
-
+        // 2. Extract value using ReadValue<T> instead of Get<T>
+        Vector2 v = context.ReadValue<Vector2>();
         MoveCursor(v);
     }
 
@@ -612,7 +616,7 @@ public class PlayerSelectUI : MonoBehaviour
         readyIndicator.SetActive(ready);
     }
 
-    public void OnSelect(InputValue input)
+    public void OnSelect()
     {
         if (isInGame || isReady) return;
         if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
@@ -672,13 +676,50 @@ public class PlayerSelectUI : MonoBehaviour
         }
     }
 
-    public void OnCancel(InputValue input)
+    /// <summary>
+    /// Called when cancel button is first pressed down.
+    /// </summary>
+    public void OnCancelStarted()
     {
-        if(!isReady) return;
         if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
-        SoundManager.PlaySound(SoundType.UICancel, null, 0.7f);
-        CalculateUI();
-        ResetDone();
+        
+        isCancelHeld = true;
+        
+        // Start long press check coroutine
+        if (longPressCheckCoroutine != null)
+            StopCoroutine(longPressCheckCoroutine);
+        longPressCheckCoroutine = StartCoroutine(CheckLongPressCoroutine());
+    }
+
+    /// <summary>
+    /// Called when cancel button is released. Duration is provided by the Input System.
+    /// </summary>
+    public void OnCancelReleased(double duration)
+    {
+        if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
+        Debug.Log($"Cancel released after {duration} seconds");
+        isCancelHeld = false;
+        
+        // Stop long press check coroutine
+        if (longPressCheckCoroutine != null)
+        {
+            StopCoroutine(longPressCheckCoroutine);
+            longPressCheckCoroutine = null;
+        }
+        
+        if (isCountdownActive)
+        {
+            // Cancel the countdown if it was active
+            CancelMainMenuCountdown();
+        }
+        else if (duration < quickPressThreshold && isReady)
+        {
+            // Quick press - normal cancel action (only if ready)
+            SoundManager.PlaySound(SoundType.UICancel, null, 0.7f);
+            CalculateUI();
+            ResetDone();
+        }
+        // Note: Long press without countdown completion or quick press when not ready does nothing
     }
 
     public void ResetDone()
@@ -980,8 +1021,7 @@ public class PlayerSelectUI : MonoBehaviour
         mainBey.ResetBlade();
         mainBey.transform.SetParent(beyHolder.transform, false);
         // reset rotation
-        mainBey.transform.localRotation = Quaternion.identity;
-        mainBey.transform.localPosition = Vector3.zero;
+        mainBey.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         mainBey.transform.localScale = Vector3.one;
         // remove all the parts except the active one
         RemovePartsExceptActive(beyCrown.transform);
@@ -1366,4 +1406,105 @@ public class PlayerSelectUI : MonoBehaviour
     }
     #endregion
 
+    #region Long Press Detection
+    private IEnumerator CheckLongPressCoroutine()
+    {
+        Debug.Log("Started long press check coroutine");
+        // Wait for the quick press threshold
+        yield return new WaitForSecondsRealtime(quickPressThreshold);
+        
+        // If button is still held and countdown isn't active, start countdown
+        if (isCancelHeld && !isCountdownActive)
+        {
+            Debug.Log("Long press detected - starting main menu countdown");
+            StartMainMenuCountdown();
+        }
+        
+        longPressCheckCoroutine = null;
+    }
+    #endregion
+
+    #region Main Menu Countdown
+    private void StartMainMenuCountdown()
+    {
+        if (isCountdownActive) return;
+        
+        isCountdownActive = true;
+        countdownCoroutine = StartCoroutine(MainMenuCountdownCoroutine());
+        
+        // Show countdown UI
+        if (countdownUI != null) countdownUI.SetActive(true);
+        if (countdownProgressImage != null) countdownProgressImage.fillAmount = 1f;
+        
+        // Show countdown feedback
+        InGameLogger.Instance.LogWarning($"returning to main menu in {countdownDuration:0}s... (Release to cancel)");
+        SoundManager.PlaySound(SoundType.UIMove, null, 0.8f);
+    }
+    
+    private void CancelMainMenuCountdown()
+    {
+        if (!isCountdownActive) return;
+        
+        isCountdownActive = false;
+        if (countdownCoroutine != null)
+        {
+            StopCoroutine(countdownCoroutine);
+            countdownCoroutine = null;
+        }
+        
+        // Hide countdown UI
+        if (countdownUI != null) countdownUI.SetActive(false);
+        
+        // Shake effect when cancelled
+        if (countdownProgressImage != null)
+            ShakeSelected(countdownProgressImage.transform);
+        
+        InGameLogger.Instance.Log("main menu return cancelled");
+        SoundManager.PlaySound(SoundType.UICancel, null, 0.7f);
+    }
+    
+    private IEnumerator MainMenuCountdownCoroutine()
+    {
+        float timeRemaining = countdownDuration;
+        
+        while (timeRemaining > 0f && isCountdownActive)
+        {
+            // Update progress fill
+            if (countdownProgressImage != null)
+            {
+                countdownProgressImage.fillAmount = timeRemaining / countdownDuration;
+            }
+            
+            yield return new WaitForSecondsRealtime(0.1f);
+            timeRemaining -= 0.1f;
+            
+            // Show countdown messages every second
+            if (Mathf.FloorToInt(timeRemaining) != Mathf.FloorToInt(timeRemaining + 0.1f) && timeRemaining > 0f)
+            {
+                InGameLogger.Instance.LogWarning($"returning to main menu in {Mathf.CeilToInt(timeRemaining)}s...");
+            }
+        }
+        
+        if (isCountdownActive)
+        {
+            // Countdown completed - return to main menu
+            isCountdownActive = false;
+            if (countdownUI != null) countdownUI.SetActive(false);
+            
+            InGameLogger.Instance.LogSuccess("returning to main menu!");
+            // Return to main menu
+            GameManager.Instance.ReturnToMainMenu();
+            headlineController.StopInfiniteCycle();
+            SoundManager.PlaySound(SoundType.UISelect, null, 0.8f);
+            
+            // Clean up
+            countdownCoroutine = null;
+            if (longPressCheckCoroutine != null)
+            {
+                StopCoroutine(longPressCheckCoroutine);
+                longPressCheckCoroutine = null;
+            }
+        }
+    }
+    #endregion
 }

@@ -49,8 +49,8 @@ MonoBehaviour:
   smoothTimeCurveDistanceThreshold: 5
   rotationSpeed: 5
   usePrediction: 1
-  predictionTime: 0.2
-  minZoom: 6
+  predictionTime: 0.3
+  minZoom: 7
   maxZoom: 18
   dynamicZoom: 1
   zoomDamping: 0.15

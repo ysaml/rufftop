@@ -124,7 +124,6 @@ public class MainMenuController : MonoBehaviour
 
         Debug.Log($"MainMenuController: Player {playerInput.playerIndex} left. Total players: {activePlayers.Count}");
     }
-
     public void LinkPlayerToMenu(PlayerInput playerInput)
     {
         if (mainMenuSelectUI == null || playerInput == null) return;
@@ -141,8 +140,6 @@ public class MainMenuController : MonoBehaviour
         // Link new player
         mainMenuSelectUI.LinkPlayer(playerInput);
         currentMenuPlayer = playerInput;
-
-
         // Set up the player's controller
         if (playerInput.TryGetComponent<MainMenuPlayerController>(out var controller))
         {

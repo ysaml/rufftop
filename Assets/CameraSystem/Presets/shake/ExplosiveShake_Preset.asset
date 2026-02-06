@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6d679b500e1ca0c4e870cfaa241fd32f, type: 3}
-  m_Name: MediumShake_Preset
+  m_Name: ExplosiveShake_Preset
   m_EditorClassIdentifier: 
-  duration: 0.18
-  positionMagnitude: 0.55
-  rotationMagnitude: 1.8
-  frequency: 15
+  duration: 0.15
+  positionMagnitude: 0.7
+  rotationMagnitude: 1.5
+  frequency: 18
   decayCurve:
     serializedVersion: 2
     m_Curve:
@@ -40,10 +40,10 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  directionalShake: 0
-  directionalInfluence: 0.5
+  directionalShake: 1
+  directionalInfluence: 0.2
   scaleByVelocity: 0
   velocityScale: 0.1
   maxVelocityMagnitude: 2
-  chromaticAberration: 0
-  chromaticIntensity: 0.3
+  chromaticAberration: 1
+  chromaticIntensity: 1

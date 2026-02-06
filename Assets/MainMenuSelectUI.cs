@@ -81,7 +81,6 @@ public class MainMenuSelectUI : MonoBehaviour
 
     #region Private Fields
     private int currentSelection = 0;
-    private bool axisInUse = false;
     private Coroutine shakeCoroutine;
     private PlayerInput linkedPlayer;
 
@@ -372,7 +371,6 @@ public class MainMenuSelectUI : MonoBehaviour
         PlayerPrefs.SetInt(VSYNC_KEY, enabled ? 1 : 0);
     }
     #endregion
-
     #region Player Linking
     public void LinkPlayer(PlayerInput player)
     {
@@ -413,23 +411,15 @@ public class MainMenuSelectUI : MonoBehaviour
     #endregion
 
     #region Input Handling
-    public void OnMove(InputValue input)
+    public void OnMove(InputAction.CallbackContext context)
     {
         if (!IsLinked || !isConnected) return;
         if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameStates.MainMenu) return;
 
-        Vector2 v = input.Get<Vector2>();
-        bool significant = Mathf.Abs(v.y) > inputDeadzone || Mathf.Abs(v.x) > inputDeadzone;
+        // Only process move input on relevant phases to avoid reacting on every callback phase.
+        if (!context.performed && !context.canceled) return;
 
-        if (!significant)
-        {
-            axisInUse = false;
-            return;
-        }
-
-        if (axisInUse) return;
-        axisInUse = true;
-
+        Vector2 v = context.ReadValue<Vector2>();
         MoveCursor(v);
     }
 
@@ -437,7 +427,6 @@ public class MainMenuSelectUI : MonoBehaviour
     {
         var enabledOptions = GetEnabledOptions();
         if (enabledOptions.Count == 0) return;
-        
         // Handle vertical navigation (menu selection)
         if (Mathf.Abs(v.y) > inputDeadzone)
         {
@@ -555,7 +544,7 @@ public class MainMenuSelectUI : MonoBehaviour
         }
     }
 
-    public void OnSelect(InputValue input)
+    public void OnSelect(InputAction.CallbackContext context)
     {
         if (!IsLinked || !isConnected) return;
         if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameStates.MainMenu) return;
@@ -563,6 +552,8 @@ public class MainMenuSelectUI : MonoBehaviour
         var enabledOptions = GetEnabledOptions();
         if (currentSelection < 0 || currentSelection >= enabledOptions.Count) return;
 
+        // Only process move input on relevant phases to avoid reacting on every callback phase.
+        if (!context.performed && !context.canceled) return;
         var selectedOption = enabledOptions[currentSelection];
         
         // For toggle settings, toggle on select
@@ -589,11 +580,14 @@ public class MainMenuSelectUI : MonoBehaviour
         SoundManager.PlaySound(SoundType.UISelect, null, 1f);
     }
 
-    public void OnCancel(InputValue input)
+    public void OnCancel(InputAction.CallbackContext context)
     {
         if (!IsLinked || !isConnected) return;
         if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameStates.MainMenu) return;
 
+        // Only process on performed phase (button press)
+        if (!context.performed) return;
+    
         // Handle back navigation in submenus
         if (isInSubmenu)
         {
@@ -841,9 +835,11 @@ public class MainMenuSelectUI : MonoBehaviour
         currentMenuOptions = parentOption.submenuOptions;
         currentSelection = 0;
         isInSubmenu = true;
+        
+        // Hide all submenu elements first
+        HideAllSubmenuElements();
+        
         // Handle settings UI visibility
-        HideAudioElements();
-        HideGraphicsElements();
         if (parentOption.action == MenuAction.Graphics)
         {
             ShowGraphicsElements();
@@ -897,6 +893,48 @@ public class MainMenuSelectUI : MonoBehaviour
         if (sfxVolumeText != null) sfxVolumeText.gameObject.SetActive(false);
     }
 
+    private void HideAllSubmenuElements()
+    {
+        // Hide all graphics elements
+        HideGraphicsElements();
+        
+        // Hide all audio elements  
+        HideAudioElements();
+        
+        // Hide all submenu options from settings menu
+        var settingsOption = menuOptions.Find(option => option.action == MenuAction.Settings);
+        if (settingsOption?.hasSubmenu == true)
+        {
+            HideSubmenuOptions(settingsOption.submenuOptions);
+        }
+        
+        // Hide submenu options from start game menu if it exists
+        var startGameOption = menuOptions.Find(option => option.action == MenuAction.StartGame);
+        if (startGameOption?.hasSubmenu == true)
+        {
+            HideSubmenuOptions(startGameOption.submenuOptions);
+        }
+    }
+    
+    private void HideSubmenuOptions(List<MenuOption> submenuOptions)
+    {
+        if (submenuOptions == null) return;
+        
+        foreach (var option in submenuOptions)
+        {
+            if (option.optionUI != null)
+            {
+                option.optionUI.SetActive(false);
+            }
+            
+            // Recursively hide nested submenus
+            if (option.hasSubmenu && option.submenuOptions.Count > 0)
+            {
+                HideSubmenuOptions(option.submenuOptions);
+            }
+        }
+    }
+
     private void GoBack()
     {
         if (menuStack.Count == 0) return;
@@ -904,8 +942,32 @@ public class MainMenuSelectUI : MonoBehaviour
         // Save settings when leaving a settings submenu
         SaveSettings();
         
-        HideAudioElements();
-        HideGraphicsElements();
+        // Clear borrowed UI references from submenu options so they don't interfere
+        if (currentMenuOptions != null)
+        {
+            foreach (var option in currentMenuOptions)
+            {
+                // Only clear if this option borrowed a UI from the main menu (no own optionUI originally)
+                bool isMainMenuUI = false;
+                foreach (var mainOpt in menuOptions)
+                {
+                    if (option.optionUI == mainOpt.optionUI && option != mainOpt)
+                    {
+                        isMainMenuUI = true;
+                        break;
+                    }
+                }
+                if (isMainMenuUI)
+                {
+                    option.optionUI = null;
+                    option.optionText = null;
+                }
+            }
+        }
+        
+        // Hide all submenu elements when going back
+        HideAllSubmenuElements();
+        
         // Pop previous menu from stack
         currentMenuOptions = menuStack.Pop();
         currentSelection = 0;
@@ -1359,6 +1421,9 @@ public class MainMenuSelectUI : MonoBehaviour
         {
             menuStack.Pop();
         }
+        
+        // Hide all submenu elements when returning to main menu
+        HideAllSubmenuElements();
         
         currentMenuOptions = menuOptions;
         currentSelection = 0;

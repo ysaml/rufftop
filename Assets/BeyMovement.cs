@@ -252,14 +252,13 @@ public class BeyMovement : MonoBehaviour
         {
             var meshCollider = child.gameObject.AddComponent<MeshCollider>();
             meshCollider.convex = true;
+            meshCollider.isTrigger = false;
         }
     }
-    public void OnMove(InputValue input)
+    public void OnMove(InputAction.CallbackContext context)
     {
         if (CurrentState != BeyState.Spinning || isAI) return;
-        
-        Vector2 v = input.Get<Vector2>();
-
+        Vector2 v = context.ReadValue<Vector2>();
         // Store the input for use in FixedUpdate
         moveInput = v;
     }
@@ -289,19 +288,19 @@ public class BeyMovement : MonoBehaviour
         AttemptShield();
     }
     
-    public void OnDash(InputValue input)
-    {
-        if (CurrentState != BeyState.Spinning || isAI) return;
-        if (input.isPressed)
-            AttemptDash();
-    }
+    // public void OnDash(InputValue input)
+    // {
+    //     if (CurrentState != BeyState.Spinning || isAI) return;
+    //     if (input.isPressed)
+    //         AttemptDash();
+    // }
     
-    public void OnShield(InputValue input)
-    {
-        if (CurrentState != BeyState.Spinning || isAI) return;
-        if (input.isPressed)
-            AttemptShield();
-    }
+    // public void OnShield(InputValue input)
+    // {
+    //     if (CurrentState != BeyState.Spinning || isAI) return;
+    //     if (input.isPressed)
+    //         AttemptShield();
+    // }
     public void SetComponent(Crown crown, Link link, Driver driver)
     {
         this.crown = crown;

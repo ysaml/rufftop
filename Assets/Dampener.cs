@@ -13,7 +13,7 @@ public class Dampener : MonoBehaviour
             bey.Die();
             SoundManager.PlaySound(SoundType.BeyFarDeath, null, 1f);
             // add message that the bey is far away
-            InGameLogger.Instance.LogError($"{bey.getBeyName} is now in <shake>heaven!</shake>");
+            InGameLogger.Instance.LogError($"{bey.getBeyName} is now in #shake#heaven#/shake#");
             bey.SetState(BeyState.Fallen);
         }
     }

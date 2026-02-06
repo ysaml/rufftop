@@ -12,7 +12,7 @@ public class BeyBounds : MonoBehaviour
         {
             beyMov.Die();
             SoundManager.PlaySound(SoundType.BeyFall, null, 0.7f);
-            InGameLogger.Instance.LogError($"{beyMov.getBeyName} has <shake>fallen!</shake>");
+            InGameLogger.Instance.LogError($"{beyMov.getBeyName} has #shake#fallen#/shake#");
             beyMov.SetState(BeyState.Fallen);
         }
     }

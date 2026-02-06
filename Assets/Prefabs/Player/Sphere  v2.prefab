@@ -14921,7 +14921,7 @@ Rigidbody:
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
   m_IncludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 4294967295
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -14958,7 +14958,7 @@ MonoBehaviour:
   visualTransform: {fileID: 270051180053664410}
   shieldBreakEffect: {fileID: 4952009690667159481}
   collisionForceMultiplier: 2
-  spinTransferRatio: 0.15
+  spinTransferRatio: 0.2
   resistance: 0.1
   weight: 0
   beyLayer:
@@ -14967,14 +14967,14 @@ MonoBehaviour:
   shieldObject: {fileID: 8571761660277850167}
   dashEffect: {fileID: 25062906501007893}
   shieldEffect: {fileID: 3460342259994887711}
-  dashForce: 150
-  moveSpeed: 70
-  maxMoveSpeed: 155
+  dashForce: 180
+  moveSpeed: 80
+  maxMoveSpeed: 180
   moveAcceleration: 80
   directionLerpSpeed: 40
   initialShieldCooldown: 2
   initialDashCooldown: 2
-  inputBufferTime: 0.3
+  inputBufferTime: 0.4
   recoveryDuration: 1.5
   recoveryEffectivenessReduction: 0.8
   recoveryTurnSpeedReduction: 0.8
@@ -14994,7 +14994,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 128
   surfaceRayDistance: 2
-  alignSpeed: 25
+  alignSpeed: 20
   alignRayOffset: 0.5
   objectsToAddColliders:
   - {fileID: 8001300865936765531}
@@ -15014,7 +15014,7 @@ SphereCollider:
     m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
-    m_Bits: 64
+    m_Bits: 0
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
@@ -15034,8 +15034,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7f8e3d2c4b5a6e9f8a7b6c5d4e3f2a1b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  personality: 0
-  aiDifficulty: 3
+  personality: 4
+  aiDifficulty: 4
   reactionTime: 0.3
   decisionUpdateInterval: 0.5
   movementSmoothness: 0.7

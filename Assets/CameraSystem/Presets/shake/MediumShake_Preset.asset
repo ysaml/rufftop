@@ -10,12 +10,12 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6d679b500e1ca0c4e870cfaa241fd32f, type: 3}
-  m_Name: HeavyShake_Preset
+  m_Name: MediumShake_Preset
   m_EditorClassIdentifier: 
-  duration: 0.18
-  positionMagnitude: 0.6
-  rotationMagnitude: 2.2
-  frequency: 18
+  duration: 0.12
+  positionMagnitude: 0.5
+  rotationMagnitude: 1.2
+  frequency: 15
   decayCurve:
     serializedVersion: 2
     m_Curve:
@@ -46,4 +46,4 @@ MonoBehaviour:
   velocityScale: 0.1
   maxVelocityMagnitude: 2
   chromaticAberration: 1
-  chromaticIntensity: 1
+  chromaticIntensity: 0.7

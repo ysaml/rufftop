@@ -69,7 +69,8 @@ public class BeyAIController : MonoBehaviour
         Aggressive,     // Constantly attacks, uses dash offensively
         Defensive,      // Keeps distance, shields often
         Balanced,       // Mix of both
-        Adaptive        // Changes based on situation
+        Adaptive,       // Changes based on situation
+        Random          // Randomly selects one of the above
     }
 
     public enum difficulty
@@ -77,7 +78,8 @@ public class BeyAIController : MonoBehaviour
         Easy,
         Medium,
         Hard,
-        Expert
+        Expert,
+        Random          // Randomly selects one of the above
     }
     
     private enum AIMode
@@ -105,13 +107,29 @@ public class BeyAIController : MonoBehaviour
         lastDashTime = -dashCooldownBuffer;
         lastShieldTime = -shieldCooldownBuffer;
 
+        // Handle random personality selection
+        if (personality == AIPersonality.Random)
+        {
+            AIPersonality[] personalityOptions = { AIPersonality.Aggressive, AIPersonality.Defensive, AIPersonality.Balanced, AIPersonality.Adaptive };
+            personality = personalityOptions[Random.Range(0, personalityOptions.Length)];
+            InGameLogger.Instance.Log($"AI randomly selected personality: {personality}");
+        }
+
+        // Handle random difficulty selection
+        if (aiDifficulty == difficulty.Random)
+        {
+            difficulty[] difficultyOptions = { difficulty.Easy, difficulty.Medium, difficulty.Hard, difficulty.Expert };
+            aiDifficulty = difficultyOptions[Random.Range(0, difficultyOptions.Length)];
+            InGameLogger.Instance.Log($"AI randomly selected difficulty: {aiDifficulty}");
+        }
+
         switch (aiDifficulty)
         {
             case difficulty.Easy:
-                SetDifficulty(0.2f);
+                SetDifficulty(0.4f);
                 break;
             case difficulty.Medium:
-                SetDifficulty(0.5f);
+                SetDifficulty(0.6f);
                 break;
             case difficulty.Hard:
                 SetDifficulty(0.8f);

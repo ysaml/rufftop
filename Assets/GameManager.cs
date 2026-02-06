@@ -395,7 +395,21 @@ public class GameManager : MonoBehaviour
         hasWinner = false;
     }
     #endregion
-
+    public void ReturnToMainMenu()
+    {
+        // Stop all game coroutines and reset state
+        StopAllGameCoroutines();
+        hasWinner = false;
+        isChecking = false;
+        
+        // Reset managers and UI
+        if (abilityUI != null) abilityUI.DeactivateBeyUI();
+        playerSelectUI.SetActive(false);
+        // Show main menu
+        MainMenuController.Instance.ShowMainMenu();
+        AdvancedCameraController.Instance.SetState(CameraState.MainMenu);
+        TransitionToState(GameStates.MainMenu);
+    }
 
     public void StartLocalMultiplayer()
     {
@@ -449,7 +463,7 @@ public class GameManager : MonoBehaviour
             lastStanding.Winner();
             SoundManager.PlaySound(SoundType.GameWinner, null, 0.7f);
             AdvancedCameraController.Instance.TriggerVictory(lastStanding.transform);
-            InGameLogger.Instance.LogSuccess($"{{shake}}{lastStanding.getBeyName} WINS!{{/shake}} {{pulse}}Victory!{{/pulse}}");
+            InGameLogger.Instance.LogSuccess($"{lastStanding.getBeyName} WINS! #rainbow#Victory!#/rainbow#");
             // if (resetDelayCoroutine != null) StopCoroutine(resetDelayCoroutine);
             // resetDelayCoroutine = StartCoroutine(ResetAfterDelay(WINNER_DELAY));
         }

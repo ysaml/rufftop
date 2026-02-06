@@ -185,6 +185,16 @@ public class InGameLogger : MonoBehaviour
     }
     #endregion
 
+    [ContextMenu("Test Logs")]
+    private void TestDebugLogs()
+    {
+        Log("This is an info message.");
+        LogWarning("This is a warning message.");
+        LogError("This is an error message.");
+        LogSuccess("This is a success message.");
+        
+        LogSuccess($"#shake#TEST SHAKE#/shake# - #pulse#TEST PULSE#/pulse# - #wavy#TEST WAVY#/wavy# - #rainbow#TEST RAINBOW#/rainbow#");
+    }
     #region Internal
     private void AddEntry(string message, LogType type)
     {
@@ -243,7 +253,7 @@ public class InGameLogger : MonoBehaviour
             sb.Append($"<color=#{colorHex}{alphaHex}>");
             sb.Append(GetPrefix(entry.type));
             // Close any unclosed custom effect tags within this entry to prevent leaking into the next
-            sb.Append(SanitizeEffectTags(entry.message));
+            sb.Append(entry.message);
             sb.Append("</color>");
 
             if (index < total - 1) sb.Append("\n");
@@ -268,8 +278,8 @@ public class InGameLogger : MonoBehaviour
         foreach (string tag in effectTags)
         {
             var openStack = new Stack<int>();
-            string openTag = $"{{{tag}}}";
-            string closeTag = $"{{/{tag}}}";
+            string openTag = $"#{tag}#";
+            string closeTag = $"#/{tag}#";
             
             // Find all open and close tags for this effect
             var sb = new System.Text.StringBuilder(result);

@@ -10,6 +10,9 @@ public class MainMenuPlayerController : MonoBehaviour
     private MainMenuSelectUI targetUI;
     private PlayerInput playerInput;
 
+    private InputAction moveAction;
+    private InputAction selectAction;
+    private InputAction cancelAction;
     void Awake()
     {
         playerInput = GetComponent<PlayerInput>();
@@ -17,8 +20,27 @@ public class MainMenuPlayerController : MonoBehaviour
         {
             Debug.LogError("MainMenuPlayerController: PlayerInput component not found!");
         }
+        moveAction = playerInput.actions["Move"];
+        selectAction = playerInput.actions["Select"];
+        cancelAction = playerInput.actions["Cancel"];
     }
 
+    void OnEnable()
+    {
+        moveAction.performed += OnMove;
+        selectAction.performed += OnSelect;
+        cancelAction.performed += OnCancel;
+        cancelAction.started += OnCancel;
+        cancelAction.canceled += OnCancel;
+    }
+    void OnDisable()
+    {
+        moveAction.performed -= OnMove;
+        selectAction.performed -= OnSelect;
+        cancelAction.performed -= OnCancel;
+        cancelAction.started -= OnCancel;
+        cancelAction.canceled -= OnCancel;
+    }
     public void SetUI(MainMenuSelectUI ui)
     {
         targetUI = ui;
@@ -35,27 +57,29 @@ public class MainMenuPlayerController : MonoBehaviour
     public MainMenuSelectUI GetUI() => targetUI;
 
     #region Input Callbacks
-    public void OnMove(InputValue input)
+    public void OnMove(InputAction.CallbackContext context)
     {
         if (targetUI != null && targetUI.gameObject.activeInHierarchy)
         {
-            targetUI.OnMove(input);
+            targetUI.OnMove(context);
         }
     }
 
-    public void OnSelect(InputValue input)
+    public void OnSelect(InputAction.CallbackContext context)
     {
         if (targetUI != null && targetUI.gameObject.activeInHierarchy)
         {
-            targetUI.OnSelect(input);
+            Debug.Log($"MainMenuPlayerController: Player {playerInput.playerIndex} performed Select");
+            targetUI.OnSelect(context);
         }
     }
 
-    public void OnCancel(InputValue input)
+    public void OnCancel(InputAction.CallbackContext context)
     {
         if (targetUI != null && targetUI.gameObject.activeInHierarchy)
         {
-            targetUI.OnCancel(input);
+            Debug.Log($"MainMenuPlayerController: Player {playerInput.playerIndex} performed Cancel");
+            targetUI.OnCancel(context);
         }
     }
     #endregion

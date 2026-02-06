@@ -14921,7 +14921,7 @@ Rigidbody:
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
   m_IncludeLayers:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -14931,7 +14931,7 @@ Rigidbody:
   m_IsKinematic: 0
   m_Interpolate: 0
   m_Constraints: 0
-  m_CollisionDetection: 2
+  m_CollisionDetection: 3
 --- !u!114 &7455736245713388725
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14958,7 +14958,7 @@ MonoBehaviour:
   visualTransform: {fileID: 270051180053664410}
   shieldBreakEffect: {fileID: 4952009690667159481}
   collisionForceMultiplier: 2
-  spinTransferRatio: 0.2
+  spinTransferRatio: 0.12
   resistance: 0.1
   weight: 0
   beyLayer:
@@ -14998,7 +14998,7 @@ MonoBehaviour:
   alignRayOffset: 0.5
   objectsToAddColliders:
   - {fileID: 8001300865936765531}
-  selfRigidbody: {fileID: 0}
+  selfRigidbody: {fileID: 8614801025781966561}
   smokeTrailPrefab: {fileID: 7778630935114561253}
   currentDamageAmount: 0
 --- !u!135 &7967391089866565415
@@ -15014,7 +15014,7 @@ SphereCollider:
     m_Bits: 0
   m_ExcludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 64
   m_LayerOverridePriority: 0
   m_IsTrigger: 0
   m_ProvidesContacts: 0
@@ -15035,7 +15035,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   personality: 4
-  aiDifficulty: 4
+  aiDifficulty: 3
   reactionTime: 0.3
   decisionUpdateInterval: 0.5
   movementSmoothness: 0.7

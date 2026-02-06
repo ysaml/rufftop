@@ -406,7 +406,7 @@ public class InGameUIController : MonoBehaviour
                     OnCountdownEnd?.Invoke();
                     PlaySound(timeUpSound);
                     InGameLogger.Instance?.LogWarning("Time's up!");
-
+                    ArenaController.Instance.StartShrinking(30f);
                     if (!continueAfterZero || autoStopSequenceAtZero)
                     {
                         UpdateTimerDisplay();

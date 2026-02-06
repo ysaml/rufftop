@@ -21367,7 +21367,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 176433446}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
@@ -22911,7 +22911,7 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 25
+      scalar: 15
       minScalar: 1
       maxCurve:
         serializedVersion: 2
@@ -28182,19 +28182,19 @@ MonoBehaviour:
   - type: 0
     particleSystem: {fileID: 1355943422}
     count: 200
-    playDuration: 0
+    playDuration: 1
   - type: 1
     particleSystem: {fileID: 1223906003}
     count: 500
-    playDuration: 0
+    playDuration: 1
   - type: 2
     particleSystem: {fileID: 561487150}
     count: 500
-    playDuration: 0
+    playDuration: 1
   - type: 3
     particleSystem: {fileID: 1596908894}
     count: 500
-    playDuration: 0
+    playDuration: 1
 --- !u!1 &463635281
 GameObject:
   m_ObjectHideFlags: 0
@@ -41471,7 +41471,7 @@ MonoBehaviour:
     verticalBoostFactor: 0.15
   minimumForce: 100
   maximumForce: 4000
-  forceMultiplier: 35
+  forceMultiplier: 30
   damageMultiplier: 0.01
   impactCooldownDuration: 0.2
   randomness:
@@ -41508,8 +41508,8 @@ MonoBehaviour:
     enableParticles: 1
     scaleParticlesWithForce: 1
     particleScaleMultiplier: 1
-    lightThreshold: 1500
-    normalThreshold: 1900
+    lightThreshold: 1100
+    normalThreshold: 1600
     heavyThreshold: 2150
   physics:
     enableAngularImpact: 0
@@ -52623,7 +52623,6 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1868927584}
   - {fileID: 66661451}
   m_Father: {fileID: 1942181900}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -66278,10 +66277,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::InGameLogger
   logDisplay: {fileID: 81204291}
   canvasGroup: {fileID: 81204292}
-  maxLogEntries: 8
+  maxLogEntries: 15
   useLifetime: 0
   entryLifetime: 10
-  showTimestamp: 0
+  showTimestamp: 1
   fadeOldEntries: 1
   infoColor: {r: 1, g: 1, b: 1, a: 1}
   warningColor: {r: 1, g: 0.85, b: 0, a: 1}
@@ -82601,7 +82600,7 @@ Canvas:
   m_RenderMode: 0
   m_Camera: {fileID: 330585545}
   m_PlaneDistance: 100
-  m_PixelPerfect: 0
+  m_PixelPerfect: 1
   m_ReceivesEvents: 1
   m_OverrideSorting: 0
   m_OverridePixelPerfect: 0
@@ -82654,7 +82653,7 @@ MonoBehaviour:
   barAnimationDuration: 0.6
   countdownDisplay: {fileID: 679375428}
   countdownCanvasGroup: {fileID: 679375429}
-  countdownDuration: 120
+  countdownDuration: 30
   continueAfterZero: 1
   autoStopSequenceAtZero: 0
   normalEffect: 0
@@ -83839,7 +83838,7 @@ ParticleSystemRenderer:
   m_SortingFudge: 0
   m_NormalDirection: 1
   m_ShadowBias: 0
-  m_RenderAlignment: 3
+  m_RenderAlignment: 1
   m_Pivot: {x: 0, y: 0, z: 0}
   m_Flip: {x: 0, y: 0, z: 0}
   m_EnableGPUInstancing: 1
@@ -83995,7 +83994,7 @@ ParticleSystem:
     startSpeed:
       serializedVersion: 2
       minMaxState: 2
-      scalar: 133.0713
+      scalar: 231.23358
       minScalar: 1
       maxCurve:
         serializedVersion: 2
@@ -94210,7 +94209,7 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 25
+      scalar: 19
       minScalar: 1
       maxCurve:
         serializedVersion: 2
@@ -104624,7 +104623,6 @@ MonoBehaviour:
   - {fileID: 5584853033189712651, guid: d3734797a56d3884d8cb8ae8f49ed992, type: 3}
   - {fileID: 919132149155446097, guid: 22fa01cfcbecc5243a95be4175c1c9af, type: 3}
   - {fileID: 919132149155446097, guid: f5765fe4c11a0274292c2ad4782d0b55, type: 3}
-  - {fileID: 7331978495800264670, guid: 02db21ddd93290e42b4ab4eef8308944, type: 3}
   - {fileID: 7498992593254373573, guid: a694e9d2c4191744f82568d0dad33fe4, type: 3}
   - {fileID: 5616483820246158699, guid: 436cd8a56c14dcc4aaa21e26b97495f9, type: 3}
   - {fileID: 919132149155446097, guid: cce264200cdc358428d6a2a853077a6d, type: 3}
@@ -104666,8 +104664,8 @@ MonoBehaviour:
   - {fileID: 6718940569038295055, guid: 0856bc0155009ab4f86e71abe246dcc7, type: 3}
   - {fileID: 7742837436214435283, guid: 00465ba957917124cb76691af2c5f5e9, type: 3}
   - {fileID: 5589731074197986517, guid: 7a232c68a8d8d134fba2f819e19a51ba, type: 3}
-  - {fileID: 919132149155446097, guid: 4bba76422b6615a4ba17732e0ba66b35, type: 3}
-  - {fileID: 919132149155446097, guid: f41f29450017d8d47bce85786004023c, type: 3}
+  - {fileID: 1158235156776041530, guid: ad40a16f61f8ca145b4b79c1fdc5db98, type: 3}
+  - {fileID: 2196334574763565766, guid: aee6e231e9bb229479059549b6af687f, type: 3}
   - {fileID: 6134806981666294992, guid: 894b46a5cbf1e4b4aaf9e0b5da30b074, type: 3}
   - {fileID: 5216714589637631356, guid: 5e40779c5df08be4d9f7c2b1c43facfe, type: 3}
   - {fileID: 1083025686677829931, guid: 3637bf46087f02e47a72a20a1bd4a394, type: 3}
@@ -104676,46 +104674,46 @@ MonoBehaviour:
   - {fileID: 7414910089080939077, guid: 6534588193322d743b4e69ac17b4cb24, type: 3}
   - {fileID: 3318179316576346787, guid: f035c7d070ae5df4d9655308aa8c39f2, type: 3}
   - {fileID: 1968824586338360852, guid: 0c3b1cb7ef6e58e4bba8bf7538731965, type: 3}
-  - {fileID: 919132149155446097, guid: 288d2c5df4205474386ff95b1218fede, type: 3}
-  - {fileID: 919132149155446097, guid: 535794c098b66bc42a91a398b13943fb, type: 3}
+  - {fileID: 4891480406174277021, guid: 7a466056f28429e44805818d70c825d1, type: 3}
+  - {fileID: 1038787377844192984, guid: 6ee2882130eb0a848bb8afdbcd21d770, type: 3}
   - {fileID: 6882149221158223397, guid: 6dc6caa4d07952345a6013d765430047, type: 3}
   - {fileID: 3872607058519159465, guid: a4e0ff5cf5931c34283ac26919053624, type: 3}
-  - {fileID: 919132149155446097, guid: bd75355cef7f21c448b756c8c4b2190e, type: 3}
-  - {fileID: 919132149155446097, guid: eea58074e9b82db4084dea8992ff11d1, type: 3}
+  - {fileID: 1286693782610994150, guid: 0b839ccad7faa4d43a05f8e0da395d82, type: 3}
+  - {fileID: 5757501729631022968, guid: 2c49e4adee1e4eb4e8456f2f160eb395, type: 3}
   - {fileID: 2459754776063382421, guid: 43b783c065ae8834a9778839b49f27c3, type: 3}
   - {fileID: 235213152326883259, guid: 2cd10e7241e266341aae479ca9119426, type: 3}
   - {fileID: 5396506068296191314, guid: 47427ee77e711204d84c031a94c6b10e, type: 3}
   - {fileID: 8411399727299276127, guid: ad77058f99dfa194b8f89a236e4c3d85, type: 3}
   - {fileID: 5118874938429901231, guid: f080e0125eae57f4e8a0928d871e349a, type: 3}
   - {fileID: 1787004194367712051, guid: 5e15f88f855f0a148940ca12f19e72a1, type: 3}
-  - {fileID: 919132149155446097, guid: bc6460df1b37e1b448999a8046d34fd9, type: 3}
-  - {fileID: 919132149155446097, guid: 09989fd8255793d4c97cd9aaf76626b1, type: 3}
+  - {fileID: 8500549938528727400, guid: b3b7535dea847354fa4acf5eb1b6806c, type: 3}
+  - {fileID: 75910874900682602, guid: ab02616d669dab7448d122eeaabd194e, type: 3}
   - {fileID: 393547476725967018, guid: 0dea541164eab0046aa42b4c0c7463cb, type: 3}
-  - {fileID: 919132149155446097, guid: 9552c9b09a9e9124091f703f7bb331c0, type: 3}
+  - {fileID: 7161924760996721115, guid: 14c7ecc76696c8843b76e2f58181b76f, type: 3}
   - {fileID: 8695113061155745839, guid: 2028fe68d3c51f248b161ca3ff486779, type: 3}
   - {fileID: 1841792857455634814, guid: e16783767c7300244ba01bb7bd5a03cc, type: 3}
   - {fileID: 1436702872531969155, guid: f90acb44746102c46869506b4cbea13a, type: 3}
   - {fileID: 653038763210879419, guid: fb3f3779f85d9f34f891cbd8c5874f89, type: 3}
-  - {fileID: 919132149155446097, guid: 450a5df263375104997aec41efd4fd8e, type: 3}
-  - {fileID: 919132149155446097, guid: 0658f44595fa79c4ca2864a921f6ec1c, type: 3}
-  - {fileID: 919132149155446097, guid: 9b007a3352cd77f4f9ee912bf670ce7c, type: 3}
+  - {fileID: 3655453304366721175, guid: ead5e428980887949ba20533f4e27a18, type: 3}
+  - {fileID: 3219523875642058723, guid: c384532c82baea148b36399622013dfb, type: 3}
+  - {fileID: 5385990056764894956, guid: dcee383a2fea7fd41a17555e2861e6fd, type: 3}
   - {fileID: 1154025219574082432, guid: 6c175a00eee1091459c5349b7db5b00f, type: 3}
   - {fileID: 1903729941606603233, guid: a7f96c003e9fedb4aa21ad4f287fb08d, type: 3}
-  - {fileID: 919132149155446097, guid: adc9ad4a8d433bf4bb0a1905a6284ada, type: 3}
-  - {fileID: 919132149155446097, guid: 1d7dc5fdbe55d184fa6bba0f3f019d0e, type: 3}
+  - {fileID: 5076187394953258052, guid: 85665d6a69ca60b47b344f987d515666, type: 3}
+  - {fileID: 96986777510778118, guid: 36d7d9ac539f5224f9b8821fcd1c10df, type: 3}
   - {fileID: 8828209523590505182, guid: a840da6d8e4fc2349822c5d831ecf0f5, type: 3}
-  - {fileID: 919132149155446097, guid: 5d45de18590415d40bed4b80f5c2cc66, type: 3}
+  - {fileID: 6532161334068488290, guid: ab8a62ac2d4e1fd4c8789788bed7dfe4, type: 3}
   - {fileID: 1354527647688222698, guid: 7f7fc287ee8e425498512e9240e76f5b, type: 3}
   - {fileID: 6886940543685165700, guid: b3b58bb0ea1835040b20ebe5b4c5674e, type: 3}
   - {fileID: 1967326773728006854, guid: f94ff9db1ceec484e8836b3fe8005356, type: 3}
   - {fileID: 5679494265075936160, guid: 31bf09268d7c44b4c8f03571606ac30a, type: 3}
   - {fileID: 8477976125542885859, guid: 3a8694d22cf67d546a6c752c480b328f, type: 3}
-  - {fileID: 919132149155446097, guid: 9ff0d9fb87652c54ba05b800d0f1c95e, type: 3}
-  - {fileID: 919132149155446097, guid: 1286da026a15c1143a728414e66afc07, type: 3}
+  - {fileID: 7015708261240682277, guid: d18fa4f89329a814e816d8556398a7b3, type: 3}
+  - {fileID: 4130890632217683719, guid: e3b36f35e9be5ba4a898ace6a0688a51, type: 3}
   - {fileID: 748823847663195768, guid: ff5b30a7a2984ff499cdd82eea1a76da, type: 3}
   - {fileID: 6176415059249894358, guid: 2fe2d954bbcd9744ea70af38e35b0401, type: 3}
   - {fileID: 2767701439082731136, guid: 79d15c389ba5c6847a3a1b97b10cb246, type: 3}
-  - {fileID: 919132149155446097, guid: 507ce151868667841af3068ec213c1b7, type: 3}
+  - {fileID: 1497269062050172496, guid: cca8e4b490e8c2c4d93ebef0fc548392, type: 3}
   driverPrefabs:
   - {fileID: 7347335536237598293, guid: 0c46595031924e843b2595ece006d0d2, type: 3}
   - {fileID: 6601895269739684112, guid: 4487ad85230783847a2b1f3fb3ddc261, type: 3}
@@ -112766,7 +112764,7 @@ ParticleSystem:
     flipU: 0
     flipV: 0
   VelocityModule:
-    enabled: 0
+    enabled: 1
     x:
       serializedVersion: 2
       minMaxState: 0
@@ -112982,7 +112980,7 @@ ParticleSystem:
     orbitalY:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 0
+      scalar: 2
       minScalar: 0
       maxCurve:
         serializedVersion: 2
@@ -113247,7 +113245,7 @@ ParticleSystem:
     radial:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 5
+      scalar: 1
       minScalar: 0
       maxCurve:
         serializedVersion: 2
@@ -113300,7 +113298,7 @@ ParticleSystem:
     speedModifier:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 3
+      scalar: 2
       minScalar: 1
       maxCurve:
         serializedVersion: 2
@@ -123682,7 +123680,7 @@ ParticleSystem:
     startSpeed:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 50
+      scalar: 100
       minScalar: 5
       maxCurve:
         serializedVersion: 2
@@ -124126,7 +124124,7 @@ ParticleSystem:
         m_RotationOrder: 4
     randomizeRotationDirection: 0
     gravitySource: 0
-    maxNumParticles: 50
+    maxNumParticles: 100
     customEmitterVelocity: {x: 0, y: 0, z: 0}
     size3D: 0
     rotation3D: 0
@@ -128480,81 +128478,6 @@ CanvasRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1863702859}
-  m_CullTransparentMesh: 1
---- !u!1 &1868927583
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1868927584}
-  - component: {fileID: 1868927586}
-  - component: {fileID: 1868927585}
-  m_Layer: 5
-  m_Name: Image
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!224 &1868927584
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1868927583}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 842956403}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 89.76286, y: 91.06154}
-  m_SizeDelta: {x: 300, y: 300}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &1868927585
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1868927583}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
-  m_Material: {fileID: 0}
-  m_Color: {r: 0, g: 0, b: 0, a: 1}
-  m_RaycastTarget: 1
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  m_Sprite: {fileID: 10905, guid: 0000000000000000f000000000000000, type: 0}
-  m_Type: 1
-  m_PreserveAspect: 0
-  m_FillCenter: 1
-  m_FillMethod: 4
-  m_FillAmount: 1
-  m_FillClockwise: 1
-  m_FillOrigin: 0
-  m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 0.46
---- !u!222 &1868927586
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1868927583}
   m_CullTransparentMesh: 1
 --- !u!1001 &1878346816
 PrefabInstance:
@@ -134434,7 +134357,7 @@ MonoBehaviour:
   defaultTimeScale: 1.5
   countdownText: {fileID: 516002931}
   countDownImage: {fileID: 1292316170}
-  playerSelectUI: {fileID: 1038818017}
+  mainPlayerSelectUI: {fileID: 1038818017}
 --- !u!4 &1965664739
 Transform:
   m_ObjectHideFlags: 0
@@ -143471,7 +143394,7 @@ MeshRenderer:
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
+  m_StaticShadowCaster: 1
   m_MotionVectors: 1
   m_LightProbeUsage: 1
   m_ReflectionProbeUsage: 1
@@ -143485,7 +143408,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: b31d03673075cee41854b8266f471dbc, type: 2}
+  - {fileID: 2100000, guid: ddfebf79b66d51342b59ffc2deecfe2a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -143599,6 +143522,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8929935968877131167}
+  - component: {fileID: 8929935968877131168}
   m_Layer: 0
   m_Name: Arena
   m_TagString: Arena
@@ -143993,6 +143917,21 @@ Transform:
   - {fileID: 8331014180197532871}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8929935968877131168
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8117265400650526501}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f355ac502ff87f241b523dc2dc438d9c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'
+  shrinkDuration: 30
+  minScale: 0.6
+  startShrinkingOnStart: 0
 --- !u!33 &9041946217443699202
 MeshFilter:
   m_ObjectHideFlags: 0

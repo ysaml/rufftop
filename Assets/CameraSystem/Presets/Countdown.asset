@@ -19,9 +19,9 @@ MonoBehaviour:
   lookAtTargets: 1
   smoothTime: 0.1
   useSmoothTimeCurve: 1
-  smoothTimeStart: 1.92
-  smoothTimeEnd: 0.6
-  smoothTimeCurveDuration: 1.94
+  smoothTimeStart: 0.73
+  smoothTimeEnd: 0.43
+  smoothTimeCurveDuration: 2.82
   smoothTimeCurve:
     serializedVersion: 2
     m_Curve:
@@ -48,7 +48,7 @@ MonoBehaviour:
     m_RotationOrder: 4
   smoothTimeCurveDistanceThreshold: 2
   rotationSpeed: 20
-  usePrediction: 1
+  usePrediction: 0
   predictionTime: 0
   minZoom: 15
   maxZoom: 15

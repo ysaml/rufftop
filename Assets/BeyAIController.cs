@@ -107,6 +107,10 @@ public class BeyAIController : MonoBehaviour
         lastDashTime = -dashCooldownBuffer;
         lastShieldTime = -shieldCooldownBuffer;
 
+    }
+
+    public void ResetAI()
+    {
         // Handle random personality selection
         if (personality == AIPersonality.Random)
         {
@@ -226,12 +230,16 @@ public class BeyAIController : MonoBehaviour
             float enemyHealthPercent = closestEnemy.GetShieldBar() / closestEnemy.GetMaxShieldBar();
             float distanceToEnemy = Vector3.Distance(transform.position, closestEnemy.transform.position);
             
+            // Immediate reaction: If enemy is very close, become aggressive regardless of health
+            if (distanceToEnemy < aggressiveRange * 0.6f)
+                return AIMode.Aggressive;
+
             // If we're stronger and close, be aggressive
             if (healthPercent > enemyHealthPercent && distanceToEnemy < aggressiveRange)
                 return AIMode.Aggressive;
             
             // If we're weaker, be defensive
-            if (healthPercent < enemyHealthPercent)
+            if (healthPercent <= enemyHealthPercent) // Changed < to <= to favor defense on equal health unless close
                 return AIMode.Defensive;
         }
         
@@ -289,11 +297,46 @@ public class BeyAIController : MonoBehaviour
             case AIMode.Defensive:
                 if (closestEnemy != null)
                 {
-                    // Move away from enemy
+                    // Evade but stay near center (Circle Strafe / Center Hugging)
+                    float preferredRadius = safeZoneRadius * 0.5f; 
+                    float distToCenter = Vector3.Distance(transform.position, arenaCenter.position);
+                    
+                    // basic evasion vector
                     Vector3 awayDirection = (transform.position - closestEnemy.transform.position).normalized;
+                    
+                    // If we are getting too far from center, modify evasion to circle around
+                    if (distToCenter > preferredRadius)
+                    {
+                        Vector3 center = (arenaCenter.position - transform.position).normalized;
+                        
+                        // If evading would take us further out (angle between away and toCenter > 90 deg)
+                        if (Vector3.Dot(awayDirection, center) < 0.1f) 
+                        {
+                            // Calculate tangent directions
+                            Vector3 rightTangent = Vector3.Cross(center, Vector3.up);
+                            Vector3 leftTangent = -rightTangent;
+                            
+                            // Pick the tangent that is closer to our "away" direction (evades enemy best)
+                            // But also blend in some "return to center" desire
+                            Vector3 bestTangent = Vector3.Dot(awayDirection, rightTangent) > Vector3.Dot(awayDirection, leftTangent) 
+                                ? rightTangent : leftTangent;
+                                
+                            // Result is blend of tangent (circle) and simple evasion
+                            awayDirection = Vector3.Lerp(awayDirection, bestTangent, 0.8f) + (center * 0.2f);
+                            awayDirection.Normalize();
+                        }
+                    }
+                    
                     currentTarget = transform.position + awayDirection * defensiveRange;
-                    // Clamp to arena bounds
-                    currentTarget = ClampToArena(currentTarget);
+                    
+                    // Soft clamp to preferred radius
+                    Vector3 offset = currentTarget - arenaCenter.position;
+                    offset.y = 0;
+                    if (offset.magnitude > preferredRadius)
+                    {
+                        // Don't hard clamp if it puts us on top of enemy, but bias heavily
+                        currentTarget = arenaCenter.position + offset.normalized * preferredRadius;
+                    }
                 }
                 else
                 {
@@ -438,12 +481,17 @@ public class BeyAIController : MonoBehaviour
             
             if (distanceToEnemy < aggressiveRange && timeSinceLastDash > beyMovement.GetCurrentDashCooldown + dashCooldownBuffer)
             {
-                if (Random.value < dashChanceWhenClose)
+                // For Adaptive AI, if very close, force attack (more combative)
+                bool isEmergencyAttack = (personality == AIPersonality.Adaptive && distanceToEnemy < aggressiveRange * 0.5f);
+                
+                if (isEmergencyAttack || Random.value < dashChanceWhenClose)
                 {
+                    float delay = isEmergencyAttack ? 0.05f : reactionTime * 0.5f; // Almost instant if emergency
+                    
                     StartCoroutine(DelayedAction(() => {
                         beyMovement.Dash();
                         lastDashTime = Time.time;
-                    }, reactionTime * 0.5f)); // Faster reaction for offensive moves
+                    }, delay)); 
                 }
             }
         }

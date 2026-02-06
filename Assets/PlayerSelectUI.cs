@@ -41,6 +41,11 @@ public class PlayerSelectUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI crownInfoText;
     [SerializeField] private TextMeshProUGUI linkInfoText;
     [SerializeField] private TextMeshProUGUI driverInfoText;
+    [SerializeField] private Image[] crownIndicator;
+    [SerializeField] private Image[] linkIndicator;
+    [SerializeField] private Image[] driverIndicator;
+    [SerializeField] private Sprite notSelectedSprite;
+    [SerializeField] private Sprite selectedSprite;
     [SerializeField] private TextMeshProUGUI blingInfoText;
     [SerializeField] private TextMeshProUGUI finalInfoText;
     
@@ -159,12 +164,13 @@ public class PlayerSelectUI : MonoBehaviour
         RemoveAllParts(beyBling.transform);
 
         BuildOptionTypeCache();
-        AttachUIToRow(row);
-        GetNewParts();
-
+        // AttachUIToRow(row);
+        // GetNewParts();
+        ResetGame();
         ApplyLowcostSelection();
-        UpdateScore();
-        UpdateCoins();
+        // UpdateScore();
+        // UpdateCoins();
+        Debug.Log($"PlayerSelectUI: PlayerSelectUI initialized for Player");
     }
 
     void OnEnable()
@@ -765,11 +771,24 @@ public class PlayerSelectUI : MonoBehaviour
 
             switch (enabledOpts[i].type)
             {
-                case SelectionOption.OptionType.Crown:  ActivatePart(crown, selCol, DisplayCrownInfo); break;
-                case SelectionOption.OptionType.Link:    ActivatePart(link, selCol, DisplayLinkInfo); break;
-                case SelectionOption.OptionType.Driver:  ActivatePart(driver, selCol, DisplayDriverInfo); break;
-                case SelectionOption.OptionType.Bling:   ActivatePart(bling, selCol, DisplayBlingInfo); break;
-                case SelectionOption.OptionType.Finish:  HidePartInfo(); break;
+                case SelectionOption.OptionType.Crown:
+                    ActivatePart(crown, selCol, DisplayCrownInfo);
+                    UpdateIndicators(crownIndicator, crown != null ? crown.Count : 0, selCol);
+                    break;
+                case SelectionOption.OptionType.Link:
+                    ActivatePart(link, selCol, DisplayLinkInfo);
+                    UpdateIndicators(linkIndicator, link != null ? link.Count : 0, selCol);
+                    break;
+                case SelectionOption.OptionType.Driver:
+                    ActivatePart(driver, selCol, DisplayDriverInfo);
+                    UpdateIndicators(driverIndicator, driver != null ? driver.Count : 0, selCol);
+                    break;
+                case SelectionOption.OptionType.Bling:
+                    ActivatePart(bling, selCol, DisplayBlingInfo);
+                    break;
+                case SelectionOption.OptionType.Finish:
+                    HidePartInfo();
+                    break;
             }
         }
 
@@ -777,6 +796,26 @@ public class PlayerSelectUI : MonoBehaviour
         CheckForBrokenParts();
         CalculateUI();
         UpdateBeyName();
+    }
+
+    private void UpdateIndicators(Image[] indicator, int v, int selCol)
+    {
+        if (indicator == null) return;
+
+        int count = Mathf.Max(0, v);
+        int selected = Mathf.Clamp(selCol, 0, Mathf.Max(0, count - 1));
+
+        for (int i = 0; i < indicator.Length; i++)
+        {
+            var img = indicator[i];
+            if (img == null) continue;
+
+            bool active = i < count;
+            img.gameObject.SetActive(active);
+            if (!active) continue;
+
+            img.sprite = (i == selected) ? selectedSprite : notSelectedSprite;
+        }
     }
 
     private void ActivatePart<T>(List<T> parts, int selectedIndex, System.Func<T, bool> displayInfo) where T : MonoBehaviour
@@ -1019,7 +1058,7 @@ public class PlayerSelectUI : MonoBehaviour
         ResetDone();
         mainBey.SetState(BeyState.Offline);
         mainBey.ResetBlade();
-        mainBey.transform.SetParent(beyHolder.transform, false);
+        mainBey.transform.SetParent(beyHolder.transform, true);
         // reset rotation
         mainBey.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         mainBey.transform.localScale = Vector3.one;

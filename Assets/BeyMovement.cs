@@ -167,8 +167,9 @@ public class BeyMovement : MonoBehaviour
     }
     void Start()
     {
-        selfRigidbody = GetComponent<Rigidbody>();
         selfRigidbody.useGravity = false;
+        selfRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        selfRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
 
         // start with NO initial spin by default
         currentSpin = 0f;
@@ -230,6 +231,8 @@ public class BeyMovement : MonoBehaviour
         this.weight = weight;
         this.isAI = isAI;
         
+        selfRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        selfRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
         // Add AI controller if this is an AI bey and it doesn't have one
         if (isAI && aiController == null)
         {
@@ -250,10 +253,25 @@ public class BeyMovement : MonoBehaviour
         }
         foreach (var child in childrens)
         {
+            if(child.GetComponent<MeshCollider>() != null)
+                Destroy(child.GetComponent<MeshCollider>());
             var meshCollider = child.gameObject.AddComponent<MeshCollider>();
             meshCollider.convex = true;
             meshCollider.isTrigger = false;
+            // enable all mesh collider optimizations
+            meshCollider.cookingOptions = MeshColliderCookingOptions.EnableMeshCleaning |
+                                          MeshColliderCookingOptions.WeldColocatedVertices |
+                                          MeshColliderCookingOptions.UseFastMidphase |
+                                          MeshColliderCookingOptions.CookForFasterSimulation |
+                                          MeshColliderCookingOptions.EnableMeshCleaning;
+            meshCollider.enabled = false;
+            meshCollider.enabled = true;
+            InGameLogger.Instance.Log($"Added MeshCollider to {child.gameObject.name} with {meshCollider.sharedMesh.vertexCount} vertices");
         }
+        
+        // Force physics engine to recognize newly created colliders immediately
+        // This prevents missed collisions in builds where timing differs from the editor
+        Physics.SyncTransforms();
     }
     public void OnMove(InputAction.CallbackContext context)
     {
@@ -311,8 +329,10 @@ public class BeyMovement : MonoBehaviour
     public void ResetBlade()
     {
         CurrentState = BeyState.Offline;
+        selfRigidbody.collisionDetectionMode = CollisionDetectionMode.Discrete;
         selfRigidbody.isKinematic = true;
         selfRigidbody.useGravity = false;
+        selfRigidbody.interpolation = RigidbodyInterpolation.None;
         currentSpin = 0f;
         visualSpin = 0f;
         visualTransform.localRotation = Quaternion.identity;
@@ -320,7 +340,9 @@ public class BeyMovement : MonoBehaviour
         shieldObject.SetActive(false);
         lowShield = true;
         winner = false;
-        Debug.Log($"{beyName} {gameObject.name} blade reset.");
+        smokeTrailPrefab.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        if(isAI && aiController != null)
+            aiController.ResetAI();
     }
 
     void Update()
@@ -375,17 +397,13 @@ public class BeyMovement : MonoBehaviour
             // use MoveRotation so physics stays coherent
             selfRigidbody.MoveRotation(smoothedRot);
 
-            // If we have a smoke trail prefab/instance, enable and position it at the contact point
-            if (smokeTrailPrefab != null)
-            {
-                if (!smokeTrailPrefab.isPlaying)
-                    smokeTrailPrefab.Play(true);
-            }
+            if (!smokeTrailPrefab.isPlaying)
+                smokeTrailPrefab.Play(true);
         }
         else
         {
             // no surface contact -> stop smoke trail
-            if (smokeTrailPrefab != null && smokeTrailPrefab.isPlaying)
+            if (smokeTrailPrefab.isPlaying)
             {
                 smokeTrailPrefab.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             }
@@ -614,11 +632,11 @@ public class BeyMovement : MonoBehaviour
         
         while (elapsed < dashDuration)
         {
-            elapsed += Time.deltaTime;
+            elapsed += Time.fixedDeltaTime;
             
-            // Apply velocity towards direction with reduced effectiveness if in recovery
-            selfRigidbody.linearVelocity += effectiveDashForce * Time.deltaTime * dashDirection;
-            yield return null;
+            // Apply velocity in physics step for consistent behavior across editor and builds
+            selfRigidbody.linearVelocity += effectiveDashForce * Time.fixedDeltaTime * dashDirection;
+            yield return new WaitForFixedUpdate();
         }
         
         StartCoroutine(DashParticles());
@@ -638,6 +656,8 @@ public class BeyMovement : MonoBehaviour
         if (selfRigidbody == null) selfRigidbody = GetComponent<Rigidbody>();
         selfRigidbody.isKinematic = false;
         selfRigidbody.useGravity = true;
+        selfRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        selfRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
         selfRigidbody.WakeUp();
     }
 

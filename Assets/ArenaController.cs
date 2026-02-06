@@ -1,0 +1,56 @@
+using UnityEngine;
+
+public class ArenaController : MonoBehaviour
+{
+    public static ArenaController Instance;
+    [Header("Shrink Settings")]
+    [SerializeField] private float shrinkDuration = 60f;
+    [SerializeField] private float minScale = 0.2f;
+    [SerializeField] private bool startShrinkingOnStart = true;
+
+    private Vector3 initialScale;
+    private float elapsedTime = 0f;
+    private bool isShrinking = false;
+    void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+    }
+    void Start()
+    {
+        initialScale = transform.localScale;
+    }
+
+    void Update()
+    {
+        if (isShrinking && elapsedTime < shrinkDuration)
+        {
+            elapsedTime += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsedTime / shrinkDuration);
+            float currentScale = Mathf.Lerp(1f, minScale, t);
+            transform.localScale = new Vector3(initialScale.x * currentScale, initialScale.y, initialScale.z * currentScale);
+        }
+    }
+
+    public void StartShrinking(float duration = -1f)
+    {
+        if (duration > 0f)
+        {
+            shrinkDuration = duration;
+        }
+        elapsedTime = 0f;
+        isShrinking = true;
+        InGameLogger.Instance.Log("#shake#Arena is shrinking!#/shake#");
+    }
+
+    public void ResetArena()
+    {
+        transform.localScale = initialScale;
+        elapsedTime = 0f;
+        isShrinking = false;
+    }
+}

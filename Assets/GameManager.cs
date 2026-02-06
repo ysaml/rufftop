@@ -63,7 +63,7 @@ public class GameManager : MonoBehaviour
     [Header("UI Elements")]
     [SerializeField] private TextMeshProUGUI countdownText;
     [SerializeField] private Image countDownImage;
-    [SerializeField] private GameObject playerSelectUI;
+    [SerializeField] private GameObject mainPlayerSelectUI;
     #endregion
 
     #region Private Fields
@@ -109,7 +109,7 @@ public class GameManager : MonoBehaviour
         if (abilityUI == null) Debug.LogWarning("GameManager: AbilityUI reference is missing!");
         if (countdownText == null) Debug.LogWarning("GameManager: Countdown text reference is missing!");
         if (countDownImage == null) Debug.LogWarning("GameManager: Countdown image reference is missing!");
-        if (playerSelectUI == null) Debug.LogWarning("GameManager: Player Select UI reference is missing!");
+        if (mainPlayerSelectUI == null) Debug.LogWarning("GameManager: Player Select UI reference is missing!");
     }
 
     private bool CanTransitionToState(GameStates newState)
@@ -345,7 +345,7 @@ public class GameManager : MonoBehaviour
     public IEnumerator StartGame()
     {
         if (countDownImage != null) countDownImage.gameObject.SetActive(false);
-        if (playerSelectUI != null) playerSelectUI.SetActive(false);
+        if (mainPlayerSelectUI != null) mainPlayerSelectUI.SetActive(false);
         List<PlayerSelectUI> activePlayers = playerSpawnManager.GetAllActivePlayerSelectUIs();
         foreach (var ui in activePlayers)
         {
@@ -404,7 +404,7 @@ public class GameManager : MonoBehaviour
         
         // Reset managers and UI
         if (abilityUI != null) abilityUI.DeactivateBeyUI();
-        playerSelectUI.SetActive(false);
+        mainPlayerSelectUI.SetActive(false);
         // Show main menu
         MainMenuController.Instance.ShowMainMenu();
         AdvancedCameraController.Instance.SetState(CameraState.MainMenu);
@@ -430,7 +430,7 @@ public class GameManager : MonoBehaviour
     #region Character Selection
     private void CharacterSelect()
     {
-        if (playerSelectUI != null) playerSelectUI.SetActive(true);
+        if (mainPlayerSelectUI != null) mainPlayerSelectUI.SetActive(true);
         TransitionToState(GameStates.PlayerSelect);
         AdvancedCameraController.Instance.SetState(CameraState.CharacterSelect);
     }
@@ -495,6 +495,7 @@ public class GameManager : MonoBehaviour
         if (abilityUI != null) abilityUI.DeactivateBeyUI();
         if (bladeManager != null) bladeManager.BreakAllBlades();
         
+        ArenaController.Instance.ResetArena();
         // Return to character select
         CharacterSelect();
         // Reset all players

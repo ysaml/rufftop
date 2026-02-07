@@ -19,7 +19,7 @@ MonoBehaviour:
   renderMaterial: {fileID: 2100000, guid: 2d70219c26f904c4fbc15b689b26ba1e, type: 2}
   baseWeight: 10
   resistanceMultiplier: 1
-  spinMultiplier: 1
+  spinMultiplier: 1.519
   resistanceTier: 1
   spinTier: 1
   weightTier: 1
@@ -27,10 +27,11 @@ MonoBehaviour:
   flatCoinBonus: 0
   coinBonusMultiplier: 1
   canBeLucky: 0
-  criticalChance: 0
+  criticalChance: 0.3
+  glanceChance: 0
   isFragile: 0
-  specialEffect: 0
-  dropChance: 10
+  specialEffect: 2
+  dropChance: 5
   shortDescription: 
   detailedDescription: 
   highlightKeywords: []

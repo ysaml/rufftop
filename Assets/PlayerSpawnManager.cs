@@ -189,14 +189,13 @@ public class PlayerSpawnManager : MonoBehaviour
             var ui = playerSelectUIs[i];
             if (ui != null && !ui.isLinked)
             {
+                ui.gameObject.SetActive(true);
                 ui.SetIsAI(true);
                 ui.enabled = true;
                 ui.SetReady(true);
-                ui.gameObject.SetActive(true);
                 count++;
             }
         }
-        
         Debug.Log($"Enabled {count} AI players out of {numAI} requested");
     }
 
@@ -208,10 +207,10 @@ public class PlayerSpawnManager : MonoBehaviour
         {
             if (ui != null && ui.isAIPlayer)
             {
+                ui.gameObject.SetActive(false);
                 ui.SetIsAI(false);
                 ui.enabled = false;
                 ui.SetReady(false);
-                ui.gameObject.SetActive(false);
             }
         }
     }

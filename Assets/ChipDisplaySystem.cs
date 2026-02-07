@@ -1,5 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
+using UnityEngine.UI;
+using System.Linq;
 
 /// <summary>
 /// System for displaying visual chips/badges representing part properties.
@@ -70,7 +72,7 @@ public class ChipDisplaySystem : MonoBehaviour
     [Header("Special Effect Chips")]
     [SerializeField] private List<EffectChipMapping> effectChips = new List<EffectChipMapping>();
     #endregion
-
+    [SerializeField] private VerticalLayoutGroup verticalLayoutGroup;
     #region Private Fields
     private Dictionary<MaterialData, GameObject> materialLookup;
     private Dictionary<StatTier, GameObject> resistanceLookup;
@@ -189,6 +191,98 @@ public class ChipDisplaySystem : MonoBehaviour
         
         // Special effect chip
         ShowEffectChip(part.GetSpecialEffect());
+        RefreshLayout();
+    }
+
+    /// <summary>
+    /// Display all relevant chips for multiple parts, aggregating their properties.
+    /// </summary>
+    public void DisplayChipsForParts(params Part[] parts)
+    {
+        DisplayChipsForParts((IEnumerable<Part>)parts);
+    }
+
+    /// <summary>
+    /// Display all relevant chips for multiple parts, aggregating their properties.
+    /// </summary>
+    public void DisplayChipsForParts(IEnumerable<Part> parts)
+    {
+        if (!isInitialized) Initialize();
+        
+        if (parts == null)
+        {
+            HideAllChips();
+            return;
+        }
+
+        HideAllChips();
+
+        HashSet<MaterialData> uniqueMaterials = new();
+        float totalResistance = 0f;
+        float totalSpin = 0f;
+        float totalWeight = 0f;
+        HashSet<Rarity> rarities = new();
+        HashSet<SpecialEffect> specialEffects = new();
+        
+        bool hasLucky = false;
+        bool hasBroken = false;
+        bool hasFragile = false;
+        int partCount = 0;
+
+        // Collect all properties from all parts and sum values
+        foreach (var part in parts)
+        {
+            if (part == null) continue;
+            partCount++;
+
+            // Collect materials
+            if (part.Material != null)
+                uniqueMaterials.Add(part.Material);
+            
+            // Collect properties
+            if (part.IsLucky) hasLucky = true;
+            if (part.IsBroken) hasBroken = true;
+            if (part.IsFragile()) hasFragile = true;
+            
+            // Sum actual stat values instead of collecting tiers
+            totalResistance += part.GetResistance();
+            totalSpin += part.GetSpin();
+            totalWeight += part.GetWeight();
+            
+            // Collect rarity
+            rarities.Add(part.rarity);
+            
+            // Collect special effects
+            var effect = part.GetSpecialEffect();
+            if (effect != SpecialEffect.None)
+                specialEffects.Add(effect);
+        }
+
+        // Calculate normalized tiers based on summed values divided by 50
+        StatTier calculatedResistanceTier = CalculateStatTier(totalResistance / 50f);
+        StatTier calculatedSpinTier = CalculateStatTier(totalSpin / 50f);
+        WeightTier calculatedWeightTier = CalculateWeightTier(totalWeight / 50f);
+
+        // Show all collected chips
+        foreach (var material in uniqueMaterials)
+            ShowMaterialChip(material);
+        
+        if (hasLucky) ShowChip(luckyChip);
+        if (hasBroken) ShowChip(brokenChip);
+        if (hasFragile) ShowChip(fragileChip);
+        
+        // Show calculated tiers based on summed values
+        ShowResistanceChip(calculatedResistanceTier);
+        ShowSpinChip(calculatedSpinTier);
+        ShowWeightChip(calculatedWeightTier);
+        
+        foreach (var rarity in rarities)
+            ShowRarityChip(rarity);
+        
+        foreach (var effect in specialEffects)
+            ShowEffectChip(effect);
+
+        RefreshLayout();
     }
 
     /// <summary>
@@ -214,6 +308,7 @@ public class ChipDisplaySystem : MonoBehaviour
         
         if (material.IsFragile)
             ShowChip(fragileChip);
+        RefreshLayout();
     }
 
     /// <summary>
@@ -308,6 +403,52 @@ public class ChipDisplaySystem : MonoBehaviour
     }
     #endregion
 
+    #region Tier Calculation Helpers
+    /// <summary>
+    /// Calculate StatTier from normalized value (0-1 range, where 1 is highest tier)
+    /// </summary>
+    private StatTier CalculateStatTier(float normalizedValue)
+    {
+        // Clamp to 0-1 range
+        normalizedValue = Mathf.Clamp01(normalizedValue);
+        
+        // Map to tiers (excluding None)
+        if (normalizedValue >= 0.8f)
+            return StatTier.High;
+        else if (normalizedValue >= 0.6f)
+            return StatTier.Medium;
+        else if (normalizedValue >= 0.4f)
+            return StatTier.Medium;
+        else if (normalizedValue >= 0.2f)
+            return StatTier.Low;
+        else if (normalizedValue > 0f)
+            return StatTier.Low;
+        else
+            return StatTier.None; // Only if value is exactly 0
+    }
+    
+    /// <summary>
+    /// Calculate WeightTier from normalized value (0-1 range, where 1 is highest tier)
+    /// </summary>
+    private WeightTier CalculateWeightTier(float normalizedValue)
+    {
+        // Clamp to 0-1 range
+        normalizedValue = Mathf.Clamp01(normalizedValue);
+        
+        // Map to weight tiers (excluding lowest if needed)
+        if (normalizedValue >= 0.75f)
+            return WeightTier.UltraHeavy;
+        else if (normalizedValue >= 0.5f)
+            return WeightTier.Heavy;
+        else if (normalizedValue >= 0.25f)
+            return WeightTier.Medium;
+        else if (normalizedValue > 0f)
+            return WeightTier.Light;
+        else
+            return WeightTier.Light; // Default to Light instead of having a "None" tier
+    }
+    #endregion
+
     #region Chip Show Methods
     public void ShowMaterialChip(MaterialData material)
     {
@@ -319,18 +460,42 @@ public class ChipDisplaySystem : MonoBehaviour
 
     public void ShowResistanceChip(StatTier tier)
     {
+        // Hide all resistance chips first
+        foreach (var mapping in resistanceChips)
+        {
+            if (mapping.chipObject != null)
+                HideChip(mapping.chipObject);
+        }
+        
+        // Only show the specific tier requested (highest tier)
         if (resistanceLookup.TryGetValue(tier, out var chip))
             ShowChip(chip);
     }
 
     public void ShowSpinChip(StatTier tier)
     {
+        // Hide all spin chips first
+        foreach (var mapping in spinChips)
+        {
+            if (mapping.chipObject != null)
+                HideChip(mapping.chipObject);
+        }
+        
+        // Only show the specific tier requested (highest tier)
         if (spinLookup.TryGetValue(tier, out var chip))
             ShowChip(chip);
     }
 
     public void ShowWeightChip(WeightTier tier)
     {
+        // Hide all weight chips first
+        foreach (var mapping in weightChips)
+        {
+            if (mapping.chipObject != null)
+                HideChip(mapping.chipObject);
+        }
+        
+        // Only show the specific tier requested (highest tier)
         if (weightLookup.TryGetValue(tier, out var chip))
             ShowChip(chip);
     }
@@ -373,7 +538,15 @@ public class ChipDisplaySystem : MonoBehaviour
             HideChip(fragileChip);
     }
     #endregion
-
+    private void RefreshLayout()
+    {
+        if (verticalLayoutGroup != null)
+        {
+            verticalLayoutGroup.enabled = false;
+            verticalLayoutGroup.enabled = true;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(verticalLayoutGroup.GetComponent<RectTransform>());
+        }
+    }
     #region Legacy Support
     /// <summary>
     /// Legacy method for backwards compatibility with MaterialType enum.

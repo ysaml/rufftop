@@ -7,7 +7,8 @@ using UnityEngine;
 /// 
 #region Stat Enums
 public enum StatTier
-{
+{   
+    None,
     Low,
     Medium,
     High
@@ -17,7 +18,8 @@ public enum WeightTier
 {
     Light,
     Medium,
-    Heavy
+    Heavy,
+    UltraHeavy
 }
 #endregion
 
@@ -29,6 +31,7 @@ public enum SpecialEffect
     CriticalHit,    // Holo - chance for crits
     SpeedBoost,     // Plastic - faster movement
     DefenseBoost,   // Steel - more defense
+    GlanceHit,
 }
 #endregion
 

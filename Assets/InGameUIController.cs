@@ -405,7 +405,7 @@ public class InGameUIController : MonoBehaviour
                     hasReachedZero = true;
                     OnCountdownEnd?.Invoke();
                     PlaySound(timeUpSound);
-                    InGameLogger.Instance?.LogWarning("Time's up!");
+                    InGameLogger.Instance.LogWarning("Time's up!");
                     ArenaController.Instance.StartShrinking(30f);
                     if (!continueAfterZero || autoStopSequenceAtZero)
                     {

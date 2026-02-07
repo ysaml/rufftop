@@ -150,7 +150,7 @@ public class PartsManager : MonoBehaviour
     [SerializeField] private float baseDriverCost = 200f;
     
     [Tooltip("How much each stat point affects cost")]
-    [SerializeField, Range(0.01f, 0.2f)] private float costPerStatPoint = 0.05f;
+    [SerializeField, Range(0.01f, 2f)] private float costPerStatPoint = 0.05f;
     
     [Tooltip("Additional randomness in cost calculation (±%)")]
     [SerializeField, Range(0f, 30f)] private float costVariance = 10f;
@@ -265,7 +265,7 @@ public class PartsManager : MonoBehaviour
         return Random.value * 100f < luckyRollChance;
     }
 
-    private Rarity DetermineRarityFromStats(int spin, int resistance, bool isLucky)
+    private Rarity DetermineRarityFromStats(int spin, int resistance, bool isLucky, MaterialData materialData = null)
     {
         int statTotal = spin + resistance;
         
@@ -275,6 +275,30 @@ public class PartsManager : MonoBehaviour
                            statTotal >= rareThreshold ? Rarity.Rare :
                            statTotal >= uncommonThreshold ? Rarity.Uncommon :
                            Rarity.Common;
+        
+        // Factor in material rarity (lower spawn chance = higher rarity boost)
+        if (materialData != null)
+        {
+            float materialChance = materialData.DropChance;
+            int materialRarityBoost = 0;
+            
+            // Convert material spawn chance to rarity boost (lower chance = higher boost)
+            if (materialChance <= 5f) // Very rare materials (≤5%)
+                materialRarityBoost = 2;
+            else if (materialChance <= 15f) // Rare materials (≤15%)
+                materialRarityBoost = 1;
+            else if (materialChance <= 35f) // Uncommon materials (≤35%)
+                materialRarityBoost = 0;
+            else // Common materials (>35%)
+                materialRarityBoost = -1; // Actually lower rarity for very common materials
+            
+            // Apply material rarity boost
+            if (materialRarityBoost != 0)
+            {
+                int rarityValue = (int)baseRarity + materialRarityBoost;
+                baseRarity = (Rarity)Mathf.Clamp(rarityValue, 0, 4); // Clamp to valid rarity range
+            }
+        }
         
         // Apply lucky bonus if applicable
         if (isLucky && luckyRarityBoost > 0)
@@ -437,8 +461,12 @@ public class PartsManager : MonoBehaviour
         finalSpin = Mathf.Clamp(ApplyNoise(finalSpin), 2, (int)maxStatValue);
         finalResist = Mathf.Clamp(ApplyNoise(finalResist), 2, (int)maxStatValue);
         
-        // Determine rarity based on stats
-        Rarity partRarity = DetermineRarityFromStats(finalSpin, finalResist, isLucky);
+        // Apply material using new MaterialData system
+        MaterialData materialData = GetRandomMaterial();
+        ApplyMaterialToPart(part, materialData);
+        
+        // Determine rarity based on stats and material
+        Rarity partRarity = DetermineRarityFromStats(finalSpin, finalResist, isLucky, materialData);
         
         // Assign to part
         part.spin = finalSpin;
@@ -446,10 +474,6 @@ public class PartsManager : MonoBehaviour
         part.rarity = partRarity;
         part.SetIsLucky(isLucky);
         part.SetLuckBonus(isLucky ? finalSpin + finalResist : 1f);
-        
-        // Apply material using new MaterialData system
-        MaterialData materialData = GetRandomMaterial();
-        ApplyMaterialToPart(part, materialData);
         
         // Calculate cost using MaterialData
         part.SetCost(CalculateCost(finalSpin, finalResist, baseCost, materialData));
@@ -494,18 +518,18 @@ public class PartsManager : MonoBehaviour
         finalSpin = Mathf.Clamp(ApplyNoise(finalSpin), 1, (int)maxStatValue);
         finalResist = Mathf.Clamp(ApplyNoise(finalResist), 1, (int)maxStatValue);
         
-        // Determine rarity based on stats
-        Rarity partRarity = DetermineRarityFromStats(finalSpin, finalResist, isLucky);
+        // Apply material using new MaterialData system
+        MaterialData materialData = GetRandomMaterial();
+        ApplyMaterialToPart(comp, materialData);
+        
+        // Determine rarity based on stats and material
+        Rarity partRarity = DetermineRarityFromStats(finalSpin, finalResist, isLucky, materialData);
         
         comp.spin = finalSpin;
         comp.resistance = finalResist;
         comp.SetIsLucky(isLucky);
         comp.SetLuckBonus(isLucky ? finalSpin + finalResist : 1f);   
         comp.rarity = partRarity;
-        
-        // Apply material using new MaterialData system
-        MaterialData materialData = GetRandomMaterial();
-        ApplyMaterialToPart(comp, materialData);
         
         comp.SetCost(Mathf.FloorToInt(baseBlingCost * rarity.costMultiplier));
     }

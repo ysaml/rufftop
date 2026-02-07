@@ -251,7 +251,6 @@ public class InGameLogger : MonoBehaviour
             }
 
             sb.Append($"<color=#{colorHex}{alphaHex}>");
-            sb.Append(GetPrefix(entry.type));
             // Close any unclosed custom effect tags within this entry to prevent leaking into the next
             sb.Append(entry.message);
             sb.Append("</color>");
@@ -330,16 +329,16 @@ public class InGameLogger : MonoBehaviour
         };
     }
 
-    private string GetPrefix(LogType type)
-    {
-        return type switch
-        {
-            LogType.Warning => "⚠ ",
-            LogType.Error   => "✖ ",
-            LogType.Success => "✔ ",
-            _               => ""
-        };
-    }
+    // private string GetPrefix(LogType type)
+    // {
+    //     return type switch
+    //     {
+    //         LogType.Warning => "⚠ ",
+    //         LogType.Error   => "X ",
+    //         LogType.Success => "✔ ",
+    //         _               => ""
+    //     };
+    // }
 
     private static string ColorToHex(Color color)
     {

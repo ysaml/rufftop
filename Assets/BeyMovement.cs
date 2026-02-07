@@ -355,6 +355,7 @@ public class BeyMovement : MonoBehaviour
         currentSpin = 0f;
         visualSpin = 0f;
         visualTransform.localRotation = Quaternion.identity;
+        shieldBar = 100f;
         shieldBreakEffect.Stop();
         shieldObject.SetActive(false);
         lowShield = true;
@@ -401,7 +402,7 @@ public class BeyMovement : MonoBehaviour
         
         // Apply movement based on current direction
         ApplyMovement();
-        
+        UpdateDashEffectDirection();
         // Surface alignment (sample below the bey and orient to the surface normal)
         Vector3 rayStart = transform.position + Vector3.up * alignRayOffset;
         if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, surfaceRayDistance, surfaceMask))
@@ -476,6 +477,12 @@ public class BeyMovement : MonoBehaviour
             horizontalVelocity = horizontalVelocity.normalized * maxMoveSpeed;
             selfRigidbody.linearVelocity = new Vector3(horizontalVelocity.x, selfRigidbody.linearVelocity.y, horizontalVelocity.z);
         }
+    }
+
+    private void UpdateDashEffectDirection()
+    {
+        if (dashEffect == null) return;
+        dashEffect.transform.rotation = Quaternion.LookRotation(-currentMoveDirection, transform.up);
     }
     
     private void UpdateBufferSystem()
@@ -695,14 +702,14 @@ public class BeyMovement : MonoBehaviour
         SoundManager.PlaySound(SoundType.BeyFall, null, 0.7f);
         ParticleEffectManager.Instance.PlayEffect(transform.position, ParticleEffectType.Death);
         GameManager.Instance.CheckForWinner();
-        AddCoins(GetEffectiveCoinBonus(30)); // Material bonuses are now automatically included
+        AddCoins(GetEffectiveCoinBonus(50)); // Material bonuses are now automatically included
     }
 
     public void Winner()
     {
         winner = true;
         AddPoints(1);
-        AddCoins(GetEffectiveCoinBonus(60)); // Material bonuses are now automatically included
+        AddCoins(GetEffectiveCoinBonus(80)); // Material bonuses are now automatically included
     }
 
     public void SetState(BeyState state)
@@ -759,7 +766,6 @@ public class BeyMovement : MonoBehaviour
             shieldRegenTimer -= Time.deltaTime;
             return;
         }
-
         // Regenerate shield based on resistance
         float regenAmount = resistance * shieldRegenRate * Time.deltaTime;
         shieldBar = Mathf.Min(shieldBar + regenAmount, maxShieldBar);

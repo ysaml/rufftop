@@ -18,19 +18,20 @@ MonoBehaviour:
   primaryColor: {r: 1, g: 1, b: 1, a: 1}
   renderMaterial: {fileID: 2100000, guid: 314180f7d568ac54fb311fa9dd555951, type: 2}
   baseWeight: 10
-  resistanceMultiplier: 1
-  spinMultiplier: 1
-  resistanceTier: 1
-  spinTier: 1
+  resistanceMultiplier: 0.767
+  spinMultiplier: 0.776
+  resistanceTier: 0
+  spinTier: 0
   weightTier: 1
   additionalCost: 0
   flatCoinBonus: 50
   coinBonusMultiplier: 1
   canBeLucky: 0
   criticalChance: 0
+  glanceChance: 0
   isFragile: 0
-  specialEffect: 0
-  dropChance: 5
+  specialEffect: 1
+  dropChance: 10
   shortDescription: gives 50 coin bonus after battles.
   detailedDescription: 
   highlightKeywords: []

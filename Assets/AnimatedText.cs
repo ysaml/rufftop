@@ -227,14 +227,11 @@ public class AnimatedText : MonoBehaviour
             // Extract tag name (remove #, and / if present)
             string tagName = tagContent.Replace("#", "").Replace("/", "").ToLower();
             Effect effect = TagToEffect(tagName);
-            
-            Debug.Log($"AnimatedText: Processing tag '{tagContent}' -> '{tagName}' -> {effect}, isClosing: {isClosing}");
 
             if (!isClosing)
             {
                 // Opening tag - push to stack
                 openTags.Push((effect, cleanIndex, tagName));
-                Debug.Log($"AnimatedText: Opened {effect} at index {cleanIndex}");
             }
             else
             {
@@ -257,7 +254,6 @@ public class AnimatedText : MonoBehaviour
                             effect = openTag.effect
                         };
                         ranges.Add(range);
-                        Debug.Log($"AnimatedText: Closed {openTag.effect} from {openTag.startIndex} to {cleanIndex - 1}");
                         foundMatch = true;
                         break;
                     }

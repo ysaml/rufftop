@@ -17,20 +17,21 @@ MonoBehaviour:
   icon: {fileID: 0}
   primaryColor: {r: 1, g: 1, b: 1, a: 1}
   renderMaterial: {fileID: 2100000, guid: 74f659f9c1d7a60408d561e6e18028bc, type: 2}
-  baseWeight: 10
-  resistanceMultiplier: 1
-  spinMultiplier: 1
-  resistanceTier: 1
+  baseWeight: 5
+  resistanceMultiplier: 0.5
+  spinMultiplier: 1.122
+  resistanceTier: 0
   spinTier: 1
-  weightTier: 1
+  weightTier: 0
   additionalCost: 0
   flatCoinBonus: 0
   coinBonusMultiplier: 1
   canBeLucky: 0
   criticalChance: 0
+  glanceChance: 0
   isFragile: 0
   specialEffect: 0
-  dropChance: 80
+  dropChance: 85
   shortDescription: 
   detailedDescription: 
   highlightKeywords: []

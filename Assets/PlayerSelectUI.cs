@@ -127,6 +127,12 @@ public class PlayerSelectUI : MonoBehaviour
     private int displayedCoins = 0;
     private Coroutine pointsAnimCoroutine;
     private Coroutine coinsAnimCoroutine;
+    
+    // AI Selection fields
+    private Coroutine aiSelectionCoroutine;
+    private bool isAISelecting = false;
+    [SerializeField] private float aiSelectionInterval = 0.1f;
+    [SerializeField] private bool enableSmartSelection = true;
     #endregion
 
     #region Public Properties
@@ -136,6 +142,15 @@ public class PlayerSelectUI : MonoBehaviour
     public void SetIsAI(bool ai)
     {
         isAI = ai;
+    }
+    
+    [ContextMenu("Start AI Selection")]
+    public void TriggerAISelection()
+    {
+        if (enableSmartSelection)
+        {
+            StartAISelection();
+        }
     }
     public bool IsReady() => isReady;
 
@@ -169,6 +184,7 @@ public class PlayerSelectUI : MonoBehaviour
         // GetNewParts();
         ResetGame();
         ApplyLowcostSelection();
+        // UpdateFinalChip(); // update so that the chip will get the first info
         // UpdateScore();
         // UpdateCoins();
         Debug.Log($"PlayerSelectUI: PlayerSelectUI initialized for Player");
@@ -178,12 +194,19 @@ public class PlayerSelectUI : MonoBehaviour
     {
         if (playerJoin != null)
             playerJoin.SetActive(false);
+        if (isAI && enableSmartSelection)
+        {
+            StartAISelection();
+        }
     }
 
     void OnDisable()
     {
         if (playerJoin != null)
             playerJoin.SetActive(true);
+        // Stop AI selection when disabled
+        StopAISelection();
+        StopAllCoroutines();
     }
     #endregion
 
@@ -395,37 +418,350 @@ public class PlayerSelectUI : MonoBehaviour
             }
         }
     }
-
-    void ApplyRandomSelection()
-    {
-        for (int i = 0; i < selectedColsPerRow.Count; i++)
-        {
-            int rowLen = GetRowLength(i);
-            selectedColsPerRow[i] = rowLen > 0 ? Random.Range(0, rowLen) : 0;
-        }
-        ApplySelection(false);
-    }
-
     void ApplyLowcostSelection()
     {
-        for (int i = 0; i < selectedColsPerRow.Count; i++)
+        if (isAI && enableSmartSelection)
         {
-            int rowLen = GetRowLength(i);
-            int minCostIndex = 0;
-            float minCost = float.MaxValue;
+            StartAISelection();
+        }
+        else
+        {
+            // Fallback to simple low cost selection
+            for (int i = 0; i < selectedColsPerRow.Count; i++)
+            {
+                int rowLen = GetRowLength(i);
+                int minCostIndex = 0;
+                float minCost = float.MaxValue;
 
+                for (int colIndex = 0; colIndex < rowLen; colIndex++)
+                {
+                    float cost = GetPartCostAt(i, colIndex);
+                    if (cost < minCost)
+                    {
+                        minCost = cost;
+                        minCostIndex = colIndex;
+                    }
+                }
+                selectedColsPerRow[i] = minCostIndex;
+            }
+            ApplySelection(false);
+        }
+    }
+    
+    public void StartAISelection()
+    {
+        if (isAISelecting) return;
+        
+        // Stop any existing AI selection
+        if (aiSelectionCoroutine != null)
+        {
+            StopCoroutine(aiSelectionCoroutine);
+        }
+        
+        aiSelectionCoroutine = StartCoroutine(AISelectBestParts());
+    }
+    
+    public void StopAISelection()
+    {
+        if (aiSelectionCoroutine != null)
+        {
+            StopCoroutine(aiSelectionCoroutine);
+            aiSelectionCoroutine = null;
+        }
+        isAISelecting = false;
+    }
+    
+    private IEnumerator AISelectBestParts()
+    {
+        isAISelecting = true;
+        
+        // Calculate best parts for each category
+        var bestSelections = CalculateBestValueParts();
+        
+        // Navigate through each row with animation
+        for (int targetRow = 0; targetRow < bestSelections.Count; targetRow++)
+        {
+            // Move to target row
+            row = targetRow;
+            AttachUIToRow(row);
+            
+            // Get the best column for this row
+            int targetCol = bestSelections[targetRow];
+            int currentCol = selectedColsPerRow.ContainsKey(row) ? selectedColsPerRow[row] : 0;
+            
+            // Animate column selection by moving step by step
+            while (currentCol != targetCol)
+            {
+                if (currentCol < targetCol)
+                    currentCol++;
+                else
+                    currentCol--;
+                
+                col = currentCol;
+                selectedColsPerRow[row] = col;
+                ApplySelection();
+                
+                // Play UI sound for each step
+                SoundManager.PlaySound(SoundType.UIMove, null, 0.3f);
+                
+                yield return new WaitForEndOfFrame(); // Faster column movement
+            }
+            
+            // Final selection for this row
+            selectedColsPerRow[row] = targetCol;
+            ApplySelection();
+            
+            // Play selection sound
+            SoundManager.PlaySound(SoundType.UISelect, null, 0.5f);
+            
+            // Wait before moving to next row
+            yield return new WaitForSeconds(aiSelectionInterval);
+        }
+        // if its within the budget buy it
+        if (mainBey != null && mainBey.getCoins >= totalCost)
+        {
+            mainBey.DeductCoins(totalCost);
+            // set all the selected parts as bought dynamically
+            Crown selectedCrown = GetSelectedPart(SelectionOption.OptionType.Crown, crown);
+            Link selectedLink = GetSelectedPart(SelectionOption.OptionType.Link, link);
+            Driver selectedDriver = GetSelectedPart(SelectionOption.OptionType.Driver, driver);
+            Bling selectedBling = GetSelectedPart(SelectionOption.OptionType.Bling, bling);
+            if (selectedCrown != null) selectedCrown.SetBought(true);
+            if (selectedLink != null) selectedLink.SetBought(true);
+            if (selectedDriver != null) selectedDriver.SetBought(true);
+            if (selectedBling != null) selectedBling.SetBought(true);
+            UpdateCoins();
+            ToastManager.ShowToast(beyNameText.text + " purchased!", ToastType.Success, 3f, ToastPosition.TopLeft);
+        }
+        SelectingDone();
+        isAISelecting = false;
+        aiSelectionCoroutine = null;
+    }
+    
+    private List<int> CalculateBestValueParts()
+    {
+        List<int> bestSelections = new();
+        int availableCoins = mainBey != null ? mainBey.getCoins : 0;
+        
+        // First pass: Select best value parts without budget constraint (avoiding broken parts)
+        List<int> idealSelections = new();
+        for (int rowIndex = 0; rowIndex < selectedColsPerRow.Count; rowIndex++)
+        {
+            int rowLen = GetRowLength(rowIndex);
+            if (rowLen <= 0)
+            {
+                idealSelections.Add(0);
+                continue;
+            }
+            
+            int bestIndex = 0;
+            float bestValue = float.MinValue;
+            bool foundNonBroken = false;
+            
             for (int colIndex = 0; colIndex < rowLen; colIndex++)
             {
-                float cost = GetPartCostAt(i, colIndex);
-                if (cost < minCost)
+                // Skip broken parts
+                if (IsPartBrokenAt(rowIndex, colIndex))
+                    continue;
+                    
+                float value = CalculatePartValue(rowIndex, colIndex);
+                
+                if (value > bestValue)
                 {
-                    minCost = cost;
-                    minCostIndex = colIndex;
+                    bestValue = value;
+                    bestIndex = colIndex;
+                    foundNonBroken = true;
                 }
             }
-            selectedColsPerRow[i] = minCostIndex;
+            
+            // If no non-broken parts found, fall back to first available part
+            if (!foundNonBroken)
+            {
+                Debug.LogWarning($"AI: No non-broken parts found for row {rowIndex}, using first available part");
+                bestIndex = 0;
+            }
+            
+            idealSelections.Add(bestIndex);
         }
-        ApplySelection(false);
+        
+        // Calculate total cost of ideal selection
+        int totalIdealCost = 0;
+        for (int i = 0; i < idealSelections.Count; i++)
+        {
+            totalIdealCost += GetPartCostAt(i, idealSelections[i]);
+        }
+        
+        // If ideal selection is within budget, use it
+        if (totalIdealCost <= availableCoins)
+        {
+            return idealSelections;
+        }
+        
+        // Budget-constrained selection: Use iterative optimization (avoiding broken parts)
+        bestSelections = new List<int>(idealSelections);
+        
+        // Try to reduce cost while maintaining as much value as possible
+        for (int attempts = 0; attempts < 5; attempts++) // Limit iterations to prevent infinite loops
+        {
+            int currentTotalCost = 0;
+            for (int i = 0; i < bestSelections.Count; i++)
+            {
+                currentTotalCost += GetPartCostAt(i, bestSelections[i]);
+            }
+            
+            if (currentTotalCost <= availableCoins)
+                break; // We're within budget
+            
+            // Find the part with worst value-to-cost ratio and try to replace it
+            int worstPartRow = -1;
+            float worstRatio = float.MaxValue;
+            
+            for (int rowIndex = 0; rowIndex < bestSelections.Count; rowIndex++)
+            {
+                int currentCol = bestSelections[rowIndex];
+                float currentCost = GetPartCostAt(rowIndex, currentCol);
+                float currentValue = CalculatePartValueRaw(rowIndex, currentCol); // Use raw value without budget bonus
+                
+                if (currentCost > 0)
+                {
+                    float ratio = currentValue / currentCost;
+                    if (ratio < worstRatio)
+                    {
+                        worstRatio = ratio;
+                        worstPartRow = rowIndex;
+                    }
+                }
+            }
+            
+            if (worstPartRow == -1) break; // Safety check
+            
+            // Try to find a cheaper non-broken alternative for this part
+            int bestAlternative = bestSelections[worstPartRow];
+            float bestAlternativeValue = float.MinValue;
+            int rowLen = GetRowLength(worstPartRow);
+            bool foundAffordableNonBroken = false;
+            
+            for (int colIndex = 0; colIndex < rowLen; colIndex++)
+            {
+                // Skip broken parts
+                if (IsPartBrokenAt(worstPartRow, colIndex))
+                    continue;
+                    
+                int costWithAlternative = currentTotalCost - GetPartCostAt(worstPartRow, bestSelections[worstPartRow]) + GetPartCostAt(worstPartRow, colIndex);
+                
+                if (costWithAlternative <= availableCoins)
+                {
+                    float value = CalculatePartValue(worstPartRow, colIndex);
+                    if (value > bestAlternativeValue)
+                    {
+                        bestAlternativeValue = value;
+                        bestAlternative = colIndex;
+                        foundAffordableNonBroken = true;
+                    }
+                }
+            }
+            
+            // Only update if we found a better non-broken alternative
+            if (foundAffordableNonBroken)
+            {
+                bestSelections[worstPartRow] = bestAlternative;
+            }
+        }
+        
+        // Final fallback: If still over budget, select cheapest non-broken parts
+        int finalTotalCost = 0;
+        for (int i = 0; i < bestSelections.Count; i++)
+        {
+            finalTotalCost += GetPartCostAt(i, bestSelections[i]);
+        }
+        
+        if (finalTotalCost > availableCoins)
+        {
+            Debug.LogWarning("AI: Falling back to cheapest non-broken parts selection due to budget constraints");
+            for (int rowIndex = 0; rowIndex < selectedColsPerRow.Count; rowIndex++)
+            {
+                int rowLen = GetRowLength(rowIndex);
+                int cheapestIndex = 0;
+                int cheapestCost = int.MaxValue;
+                bool foundNonBroken = false;
+                
+                // First try to find cheapest non-broken part
+                for (int colIndex = 0; colIndex < rowLen; colIndex++)
+                {
+                    if (IsPartBrokenAt(rowIndex, colIndex))
+                        continue;
+                        
+                    int cost = GetPartCostAt(rowIndex, colIndex);
+                    if (cost < cheapestCost)
+                    {
+                        cheapestCost = cost;
+                        cheapestIndex = colIndex;
+                        foundNonBroken = true;
+                    }
+                }
+                
+                // If no non-broken parts found, fall back to cheapest overall (including broken)
+                if (!foundNonBroken)
+                {
+                    Debug.LogWarning($"AI: No affordable non-broken parts found for row {rowIndex}, selecting cheapest overall");
+                    cheapestCost = int.MaxValue;
+                    for (int colIndex = 0; colIndex < rowLen; colIndex++)
+                    {
+                        int cost = GetPartCostAt(rowIndex, colIndex);
+                        if (cost < cheapestCost)
+                        {
+                            cheapestCost = cost;
+                            cheapestIndex = colIndex;
+                        }
+                    }
+                }
+                
+                bestSelections[rowIndex] = cheapestIndex;
+            }
+        }
+        
+        return bestSelections;
+    }
+    
+    private float CalculatePartValue(int rowIndex, int colIndex)
+    {
+        float cost = GetPartCostAt(rowIndex, colIndex);
+        float weight = GetPartWeightAt(rowIndex, colIndex);
+        float spin = GetPartSpinAt(rowIndex, colIndex);
+        float resistance = GetPartResistanceAt(rowIndex, colIndex);
+        
+        // Avoid division by zero
+        if (cost <= 0) cost = 0.1f;
+        
+        // Calculate total stats (normalized)
+        float totalStats = (weight * 0.3f) + (spin * 0.4f) + (resistance * 0.3f);
+        
+        // Value = Stats per cost (higher is better)
+        float value = totalStats / cost;
+        
+        // Bonus for parts that are affordable
+        if (mainBey != null && cost <= mainBey.getCoins)
+        {
+            value *= 1.2f; // 20% bonus for affordable parts
+        }
+        return value;
+    }
+    
+    private float CalculatePartValueRaw(int rowIndex, int colIndex)
+    {
+        float cost = GetPartCostAt(rowIndex, colIndex);
+        float weight = GetPartWeightAt(rowIndex, colIndex);
+        float spin = GetPartSpinAt(rowIndex, colIndex);
+        float resistance = GetPartResistanceAt(rowIndex, colIndex);
+        
+        // Avoid division by zero
+        if (cost <= 0) cost = 0.1f;
+        
+        // Calculate total stats (normalized) - no budget bonus
+        float totalStats = (weight * 0.3f) + (spin * 0.4f) + (resistance * 0.3f);
+        
+        // Value = Stats per cost (higher is better) - raw calculation without affordability bonus
+        return totalStats / cost;
     }
 
     public void CalculateUI()
@@ -541,6 +877,22 @@ public class PlayerSelectUI : MonoBehaviour
             default: return 0f;
         }
     }
+    
+    // helper: check if a part is broken at an option index / column
+    bool IsPartBrokenAt(int optionIndex, int col)
+    {
+        if (optionIndex < 0 || optionIndex >= availableOptions.Count) return false;
+        var opt = availableOptions[optionIndex];
+
+        return opt.type switch
+        {
+            SelectionOption.OptionType.Driver => driver != null && col >= 0 && col < driver.Count ? driver[col].IsBroken : false,
+            SelectionOption.OptionType.Link => link != null && col >= 0 && col < link.Count ? link[col].IsBroken : false,
+            SelectionOption.OptionType.Crown => crown != null && col >= 0 && col < crown.Count ? crown[col].IsBroken : false,
+            SelectionOption.OptionType.Bling => bling != null && col >= 0 && col < bling.Count ? bling[col].IsBroken : false,
+            _ => false,
+        };
+    }
 
     public float GetCurrentPartWeight()
     {
@@ -582,6 +934,9 @@ public class PlayerSelectUI : MonoBehaviour
     {
         if (isInGame || isReady) return;
         if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
+        
+        // Prevent manual movement during AI selection
+        if (isAISelecting) return;
 
         var enabledOpts = GetEnabledOptions();
         int optCount = enabledOpts.Count;
@@ -627,17 +982,20 @@ public class PlayerSelectUI : MonoBehaviour
     {
         if (isInGame || isReady) return;
         if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
+        
+        // Prevent manual selection during AI operation
+        if (isAISelecting) return;
 
         var enabledOpts = GetEnabledOptions();
 
         if (row >= enabledOpts.Count - 1)
         {
-            if(errorBling.activeSelf || errorCrown.activeSelf || errorLink.activeSelf || errorDriver.activeSelf)
+            if (errorBling.activeSelf || errorCrown.activeSelf || errorLink.activeSelf || errorDriver.activeSelf)
             {
                 SoundManager.PlaySound(SoundType.UIError, null, 0.7f);
                 return;
             }
-            if(totalCost <= 0)
+            if (totalCost <= 0)
             {
                 // means it is already bought
             }
@@ -653,22 +1011,18 @@ public class PlayerSelectUI : MonoBehaviour
                 if (selectedLink != null) selectedLink.SetBought(true);
                 if (selectedDriver != null) selectedDriver.SetBought(true);
                 if (selectedBling != null) selectedBling.SetBought(true);
-                
+
                 UpdateCoins();
                 ToastManager.ShowToast(beyNameText.text + " purchased!", ToastType.Success, 3f, ToastPosition.TopLeft);
             }
-            else if(mainBey != null && mainBey.getCoins < totalCost)
+            else if (mainBey != null && mainBey.getCoins < totalCost)
             {
                 SoundManager.PlaySound(SoundType.UIError, null, 0.7f);
                 UpdateFinalInfoText("low coins!");
                 return;
             }
             // Last option selected
-            isReady = true;
-            readyIndicator.SetActive(true);
-            gameTipText.text =Register.GetRandomTip();
-            SoundManager.PlaySound(SoundType.UIReady, null, 0.5f);
-            GameManager.Instance.CheckAllReady();
+            SelectingDone();
         }
         else
         {
@@ -681,6 +1035,16 @@ public class PlayerSelectUI : MonoBehaviour
             ApplySelection();
             SoundManager.PlaySound(SoundType.UISelect, null, 1f);
         }
+    }
+
+    private void SelectingDone()
+    {
+        headlineController.ShowTextInfiniteCycle("ready!", HeadlineController.TextEffect.Rainbow);
+        isReady = true;
+        readyIndicator.SetActive(true);
+        gameTipText.text = Register.GetRandomTip();
+        SoundManager.PlaySound(SoundType.UIReady, null, 0.5f);
+        GameManager.Instance.CheckAllReady();
     }
 
     /// <summary>
@@ -807,7 +1171,7 @@ public class PlayerSelectUI : MonoBehaviour
             Link selectedLink = GetSelectedPart(SelectionOption.OptionType.Link, link);
             Driver selectedDriver = GetSelectedPart(SelectionOption.OptionType.Driver, driver);
             Bling selectedBling = GetSelectedPart(SelectionOption.OptionType.Bling, bling);
-            chipDisplaySystem.UpdateChips(selectedCrown, selectedLink, selectedDriver, selectedBling);
+            chipDisplaySystem.DisplayChipsForParts(selectedCrown, selectedLink, selectedDriver, selectedBling);
         }
     }
 
@@ -967,7 +1331,7 @@ public class PlayerSelectUI : MonoBehaviour
 
     public void InitializeBuild(bool isFast = false)
     {
-        if (isAI || isFast)
+        if (isFast)
         {
             // Find best parts for each enabled option
             var enabledOpts = GetEnabledOptions();
@@ -1095,6 +1459,10 @@ public class PlayerSelectUI : MonoBehaviour
         // OpenBlingShop();
         UpdateScore();
         UpdateCoins();
+        // if (isAI && enableSmartSelection)
+        // {
+        //     StartAISelection();
+        // }
         SoundManager.PlaySound(SoundType.UIShopStart, null, 0.7f);
     }
 
@@ -1188,41 +1556,78 @@ public class PlayerSelectUI : MonoBehaviour
         }
         return total;
     }
-
-    string GenerateRandomBeyName()
-    {
-        const int maxLen = 30;
-        string[] baseNames = {
-            // Goofy alien-style names
+    string[] baseNames = {
+            // Existing
             "Blorb","Glorb","Plumbus","Zlorpian","Squanch","Fleeb","Dingus","Goober",
             "Blip","Zorp","Glorp","Bleep","Bonk","Zonk","Plop","Schlorp","Gribble",
             "Wombo","Combo","Doink","Boink","Flurbo","Shleem","Grumbo","Plumbis",
-            "Schloop","Dingle","Blorbo","Glorbo","Zibble","Wubba","Flibber","Gleep"
+            "Schloop","Dingle","Blorbo","Glorbo","Zibble","Wubba","Flibber","Gleep",
+            "Blurp","Glorph","Zlobby","Schlurp","Fleebly","Squibb","Blorpy","Gribby",
+            "Wumble","Doinky","Flurble","Shlorpy","Glorp","Blurby","Zorp","Schlorb",
+            "Goofle","Bloople","Zibber","Wubble","Flibbery","Gleepy","Blorbly","Glorbly",
+            
+            // Enhanced: Sharp Plosives & 'V/Z' Sounds
+            "Spoot", "Gnarp", "Vlorp", "Quonk", "Sneeble", "Chortle", "Poot", "Zoint", 
+            "Splart", "Flerp", "Skree", "Morp", "Vip", "Vap", "Voop", "Crunk", "Splort",
+            "Gazorp", "Snart", "Weeb", "Snoot", "Zib", "Bwarb", "Thwomp", "Meep", "Yarble",
+            "Glarb", "Snork", "Ploopy", "Zibzab", "Froop", "Krelp", "Vorp", "Shmeeb",
+            "Glip", "Glop", "Crumbles", "Fub", "Nub", "Wub", "Zub", "Jub", "Quibble"
         };
 
         string[] prefixes = {
-            // Goofy prefixes
+            // Existing
             "Plumbo", "Glorby", "Zlorpy", "Schlompy", "Fleeble", "Squanchy",
             "Blorby", "Gribby", "Wombly", "Doinky", "Flurby", "Shloompy",
-            "Glorpo", "Blippy", "Zorpo", "Schlorpy", "Goopy", "Bloopy"
+            "Glorpo", "Blippy", "Zorpo", "Schlorpy", "Goopy", "Bloopy",
+            "Blurby", "Glorpho", "Zlobbo", "Schlurpy", "Fleebly", "Squibby",
+            "Blorpo", "Gribbo", "Wumbly", "Doinko", "Flurbly", "Shlorpo",
+            "Glurbo", "Blurpo", "Zorpy", "Schlorbo", "Goofby", "Blurphy",
+            
+            // Enhanced: Textural & Adjectival
+            "Sanky", "Wonky", "Jiggli", "Crusty", "Sloppy", "Greasy", "Stinky", 
+            "Wobbly", "Floopy", "Zesty", "Funky", "Slimey", "Sticky", "Chunky", 
+            "Squeaky", "Drippy", "Fuzzy", "Scuzzy", "Gooey", "Prickly", "Squishy",
+            "Mega", "Giga", "Uber", "Nano", "Pico", "Hyper", "Super", "Ultra",
+            "Snaggly", "Wiggly", "Janky", "Wonky", "Zippity", "Zoomy", "Boingy"
         };
 
         string[] suffixes = {
-            // Goofy suffixes
+            // Existing
             "dorf", "borp", "gorp", "zorp", "plorp", "blop",
             "schmorp", "dingle", "wobble", "gobble", "flub", "schlub",
-            "beep", "boop", "inator", "tron", "zoid", "goop"
+            "beep", "boop", "inator", "tron", "zoid", "goop",
+            
+            // Enhanced: Techno-Babble, Diminutives & Titles
+            "stein", "berg", "snoot", "face", "pants", "noodle", "bucket",
+            "meister", "boy", "lad", "nik", "ster", "bop", "toot", "thud",
+            "whiz", "fuzz", "azoid", "ulon", "itar", "otron", "omatic",
+            "snout", "bottom", "head", "brain", "juice", "sauce", "cakes",
+            "fart", "burp", "sneeze", "weasel", "monkey", "chicken", "biscuit"
         };
 
-        string[] epithets = {
-            "the Tarnished", "of the Erdtree", "of Ranni", "of Radahn",
-            "Echo of Malenia", "of the Golden Order", "the Rune-Bearer", "of the Black Knife",
-            "of Lusat", "of Rennala", "of Miquella", "of Godrick", "of Godfrey",
-            "of Rykard", "of Mohg", "of Blaidd", "of Gideon", "of Melina",  "of Fia",
-            "of Azur", "Starfall", "of Caria", "of the Meteorite", "of the Rain", "of Astel"
+        string[] goofyAdjectives = {
+            // Texture & Mess
+            "Soggy", "Crusty", "Goopy", "Sticky", "Greasy", 
+            "Slimy", "Fuzzy", "Scuzzy", "Yeasty", "Sudsy",
+
+            // Shape & Stance
+            "Tubby", "Stubby", "Lumpy", "Squat", "Puny", 
+            "Bulky", "Pudgy", "Boney", "Blobby", "Rolly",
+
+            // State & Vibe
+            "Wonky", "Janky", "Derpy", "Loopy", "Kooky", 
+            "Dizzy", "Giddy", "Dopey", "Zesty", "Funky",
+
+            // Movement
+            "Wiggly", "Jiggly", "Jerky", "Bouncy", "Speedy", 
+            "Slowy", "Twisty", "Shaky", "Fizzy", "Zoomy"
         };
 
         string[] rareAffixes = { "X", "MK", "Prime" };
+    string GenerateRandomBeyName()
+    {
+        const int maxLen = 25;
+        var nameBuilder = new StringBuilder(maxLen);
 
         string Titleize(string s)
         {
@@ -1237,80 +1642,103 @@ public class PlayerSelectUI : MonoBehaviour
         string ToRoman(int num)
         {
             if (num <= 0) return "";
+            var romanBuilder = new StringBuilder();
             var romans = new[] { "X","IX","V","IV","I" };
             var vals = new[] { 10,9,5,4,1 };
-            var res = "";
             for (int i = 0; i < vals.Length; i++)
-                while (num >= vals[i]) { num -= vals[i]; res += romans[i]; }
-            return res;
+                while (num >= vals[i]) { num -= vals[i]; romanBuilder.Append(romans[i]); }
+            return romanBuilder.ToString();
         }
 
         float p = Random.value;
-        string core = "";
 
+        // Build core name using StringBuilder
         if (p < 0.15f)
         {
-            core = baseNames[Random.Range(0, baseNames.Length)];
+            nameBuilder.Append(baseNames[Random.Range(0, baseNames.Length)]);
         }
         else if (p < 0.35f)
         {
-            var sep = Random.value < 0.25f ? "-" : "";
-            core = prefixes[Random.Range(0, prefixes.Length)] + sep + baseNames[Random.Range(0, baseNames.Length)];
+            nameBuilder.Append(prefixes[Random.Range(0, prefixes.Length)]);
+            if (Random.value < 0.25f) nameBuilder.Append("-");
+            nameBuilder.Append(baseNames[Random.Range(0, baseNames.Length)]);
         }
         else if (p < 0.60f)
         {
-            var sep = Random.value < 0.35f ? "-" : "";
-            core = baseNames[Random.Range(0, baseNames.Length)] + sep + suffixes[Random.Range(0, suffixes.Length)];
+            nameBuilder.Append(baseNames[Random.Range(0, baseNames.Length)]);
+            if (Random.value < 0.35f) nameBuilder.Append("-");
+            nameBuilder.Append(suffixes[Random.Range(0, suffixes.Length)]);
         }
         else
         {
-            if (Random.value < 0.5f)
-                core = prefixes[Random.Range(0, prefixes.Length)] + "-" + baseNames[Random.Range(0, baseNames.Length)];
-            else
-                core = prefixes[Random.Range(0, prefixes.Length)] + baseNames[Random.Range(0, baseNames.Length)];
-            // maybe add short suffix if it fits later
+            nameBuilder.Append(prefixes[Random.Range(0, prefixes.Length)]);
+            if (Random.value < 0.5f) nameBuilder.Append("-");
+            nameBuilder.Append(baseNames[Random.Range(0, baseNames.Length)]);
+            nameBuilder.Append(" ");
+            nameBuilder.Append(goofyAdjectives[Random.Range(0, goofyAdjectives.Length)]);
         }
 
-        // Try to add a short numeric or roman flair if fits
-        if (Random.value < 0.12f)
+        // Try to add numeric or roman flair if fits
+        if (Random.value < 0.12f && nameBuilder.Length < maxLen - 4) // Reserve space for roman numeral
         {
             string roman = ToRoman(Random.Range(2, 8));
-            if ((core + " " + roman).Length <= maxLen)
-                core = core + " " + roman;
+            if (nameBuilder.Length + roman.Length + 1 <= maxLen)
+            {
+                nameBuilder.Append(" ");
+                nameBuilder.Append(roman);
+            }
         }
-        else if (Random.value < 0.08f)
+        else if (Random.value < 0.08f && nameBuilder.Length < maxLen - 4) // Reserve space for number
         {
-            string num = "-" + Random.Range(2, 100).ToString();
-            if ((core + num).Length <= maxLen)
-                core = core + num;
+            string num = Random.Range(2, 100).ToString();
+            if (nameBuilder.Length + num.Length + 1 <= maxLen)
+            {
+                nameBuilder.Append("-");
+                nameBuilder.Append(num);
+            }
         }
 
-        // Maybe append a rare affix if it fits (prefer short ones)
+        // Maybe append rare affix if it fits
         if (Random.value < 0.06f)
         {
             string aff = rareAffixes[Random.Range(0, rareAffixes.Length)];
-            string cand = aff == "MK" ? aff + "." + Random.Range(1, 9) + " " + core : (aff == "Prime" ? core + " " + aff : aff + " " + core);
-            if (cand.Length <= maxLen) core = cand;
+            var tempBuilder = new StringBuilder(maxLen);
+            
+            if (aff == "MK")
+            {
+                tempBuilder.Append(aff).Append(".").Append(Random.Range(1, 9)).Append(" ").Append(nameBuilder);
+            }
+            else if (aff == "Prime")
+            {
+                tempBuilder.Append(nameBuilder).Append(" ").Append(aff);
+            }
+            else
+            {
+                tempBuilder.Append(aff).Append(" ").Append(nameBuilder);
+            }
+            
+            if (tempBuilder.Length <= maxLen)
+            {
+                nameBuilder.Clear();
+                nameBuilder.Append(tempBuilder);
+            }
         }
 
-        // Try append epithet only if short and fits
-        if (Random.value < 0.15f)
+        // Trim if too long
+        if (nameBuilder.Length > maxLen)
         {
-            string epi = epithets[Random.Range(0, epithets.Length)];
-            if ((core + " " + epi).Length <= maxLen)
-                core = core + " " + epi;
+            nameBuilder.Length = maxLen;
+            // Remove trailing punctuation or incomplete parts
+            while (nameBuilder.Length > 0 && 
+                   (nameBuilder[nameBuilder.Length - 1] == '-' || 
+                    nameBuilder[nameBuilder.Length - 1] == ' ' || 
+                    nameBuilder[nameBuilder.Length - 1] == '_'))
+            {
+                nameBuilder.Length--;
+            }
         }
 
-        // Final fallback: if still too long, trim safely to maxLen preserving first part
-        if (core.Length > maxLen)
-        {
-            core = core.Substring(0, maxLen).Trim();
-            // remove trailing punctuation or incomplete hyphen
-            core = core.TrimEnd('-', ' ', '_');
-        }
-
-        core = Titleize(core);
-        return core;
+        return Titleize(nameBuilder.ToString());
     }
 
     #endregion
@@ -1550,7 +1978,6 @@ public class PlayerSelectUI : MonoBehaviour
             InGameLogger.Instance.LogSuccess("returning to main menu!");
             // Return to main menu
             GameManager.Instance.ReturnToMainMenu();
-            headlineController.StopInfiniteCycle();
             SoundManager.PlaySound(SoundType.UISelect, null, 0.8f);
             
             // Clean up

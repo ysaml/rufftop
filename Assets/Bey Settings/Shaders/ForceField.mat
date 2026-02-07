@@ -100,7 +100,7 @@ Material:
     m_Ints: []
     m_Floats:
     - Vector1_53B2C6E8: 1
-    - Vector1_AB2A0075: 1
+    - Vector1_AB2A0075: 2.08
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 0
     - _AlphaToMask: 0
@@ -134,7 +134,7 @@ Material:
     - _WorkflowMode: 1
     - _ZWrite: 1
     m_Colors:
-    - Color_C5569090: {r: 0, g: 1.4057007, b: 8, a: 0}
+    - Color_C5569090: {r: 0, g: 1.9012634, b: 10.680627, a: 0}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}

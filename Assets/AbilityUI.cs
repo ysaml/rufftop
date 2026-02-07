@@ -134,7 +134,7 @@ public class AbilityUI : MonoBehaviour
             }
 
             // Update shield bar slider with gradient color
-            float shieldPercent = beyMovement.GetShieldBar() / beyMovement.GetMaxShieldBar();
+            float shieldPercent = beyMovement.GetShieldBar / beyMovement.GetMaxShieldBar();
             abilityIndicator.shieldBarSlider.value = shieldPercent;
             
             abilityIndicator.shieldBarSlider.fillRect.GetComponent<Image>().color = shieldBarGradient.Evaluate(shieldPercent);

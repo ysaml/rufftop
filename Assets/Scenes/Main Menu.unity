@@ -41512,8 +41512,6 @@ MonoBehaviour:
     normalThreshold: 1600
     heavyThreshold: 2150
   physics:
-    enableAngularImpact: 0
-    torqueMultiplier: 0.5
     enableBounce: 1
     bounceCoefficient: 1
     elasticity: 0.8
@@ -65118,6 +65116,10 @@ PrefabInstance:
       propertyPath: m_text
       value: P 2
       objectReference: {fileID: 0}
+    - target: {fileID: 1033084504654634002, guid: 2698d042cac6e5c4cbb4ebb4e260a062, type: 3}
+      propertyPath: m_ChildAlignment
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1541069958015610814, guid: 2698d042cac6e5c4cbb4ebb4e260a062, type: 3}
       propertyPath: m_AnchorMax.y
       value: 1
@@ -65857,6 +65859,10 @@ PrefabInstance:
     - target: {fileID: 8081067217650791529, guid: 2698d042cac6e5c4cbb4ebb4e260a062, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: -10
+      objectReference: {fileID: 0}
+    - target: {fileID: 8281036003017368529, guid: 2698d042cac6e5c4cbb4ebb4e260a062, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 272.0937
       objectReference: {fileID: 0}
     - target: {fileID: 8457710921260625378, guid: 2698d042cac6e5c4cbb4ebb4e260a062, type: 3}
       propertyPath: m_AnchorMax.y
@@ -104566,47 +104572,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 531c29153748edf4bac13c072ab62248, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  materialProperties:
-  - materialType: 5
-    material: {fileID: 2100000, guid: 5de1e162072260e4a971208dad13a3c2, type: 2}
-    additionalCost: 15
-    flatCoinBonus: 0
-    isLucky: 0
-    weight: 10
-    chance:
-      chance: 20
-  - materialType: 4
-    material: {fileID: 2100000, guid: 2d70219c26f904c4fbc15b689b26ba1e, type: 2}
-    additionalCost: 25
-    flatCoinBonus: 0
-    isLucky: 0
-    weight: 10
-    chance:
-      chance: 5
-  - materialType: 3
-    material: {fileID: 2100000, guid: 314180f7d568ac54fb311fa9dd555951, type: 2}
-    additionalCost: 50
-    flatCoinBonus: 50
-    isLucky: 0
-    weight: 10
-    chance:
-      chance: 10
-  - materialType: 2
-    material: {fileID: 2100000, guid: 6cd4bffc3a98d8a4ea21263b26d29cc9, type: 2}
-    additionalCost: 25
-    flatCoinBonus: 0
-    isLucky: 0
-    weight: 15
-    chance:
-      chance: 20
-  - materialType: 1
-    material: {fileID: 2100000, guid: 74f659f9c1d7a60408d561e6e18028bc, type: 2}
-    additionalCost: 15
-    flatCoinBonus: 0
-    isLucky: 0
-    weight: 5
-    chance:
-      chance: 80
+  materialDatabase: {fileID: 11400000, guid: 9fdf65dddc9168741a8a36e9bcef4d8d, type: 2}
+  legacyMaterialProperties: []
   crownPrefabs:
   - {fileID: 919132149155446097, guid: 7c3372054805b93489729e0ee295f45c, type: 3}
   - {fileID: 919132149155446097, guid: e8cf90ff38dced84dac2ccc3df8afd83, type: 3}

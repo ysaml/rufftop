@@ -60,17 +60,17 @@ public class ImpactManager : MonoBehaviour
         public float directionScatterAngle = 5f;
         
         [Header("Critical Hits")]
-        [Tooltip("Enable random critical hit chance")]
+        [Tooltip("Enable critical hit system (uses material data for base chance)")]
         public bool enableCriticalHits = true;
-        [Range(0f, 1f), Tooltip("Base chance for critical hit (0-100%)")]
+        [Range(0f, 1f), Tooltip("DEPRECATED: Base chance now comes from material data")]
         public float criticalHitChance = 0.1f;
         [Range(1f, 5f), Tooltip("Damage multiplier on critical hit")]
         public float criticalHitMultiplier = 2f;
         
         [Header("Glancing Blows")]
-        [Tooltip("Enable chance for reduced damage glancing blows")]
+        [Tooltip("Enable glancing blow system (uses material data for base chance)")]
         public bool enableGlancingBlows = true;
-        [Range(0f, 1f), Tooltip("Chance for a glancing blow")]
+        [Range(0f, 1f), Tooltip("DEPRECATED: Base chance now comes from material data")]
         public float glancingBlowChance = 0.1f;
         [Range(0f, 1f), Tooltip("Damage multiplier on glancing blow")]
         public float glancingBlowMultiplier = 0.5f;
@@ -130,11 +130,6 @@ public class ImpactManager : MonoBehaviour
     [Serializable]
     public class AdvancedPhysicsSettings
     {
-        [Header("Angular Momentum")]
-        [Tooltip("Enable spin-based torque application")]
-        public bool enableAngularImpact = true;
-        [Range(0f, 2f)] public float torqueMultiplier = 0.5f;
-        
         [Header("Bounce")]
         [Tooltip("Apply additional bounce on impact")]
         public bool enableBounce = true;
@@ -306,12 +301,6 @@ public class ImpactManager : MonoBehaviour
         // Apply vertical boost
         ApplyVerticalBoost(rb1, rb2);
 
-        // Apply angular momentum if enabled
-        if (physics.enableAngularImpact)
-        {
-            ApplyAngularImpact(rb1, rb2, bey1, bey2, impactDirection);
-        }
-
         // Transfer spin
         TransferSpin(bey1, bey2);
 
@@ -358,6 +347,32 @@ public class ImpactManager : MonoBehaviour
             if (activeProfileIndex >= impactProfiles.Count)
                 activeProfileIndex = impactProfiles.Count - 1;
         }
+    }
+
+    #endregion
+
+    #region Material Integration Methods
+
+    /// <summary>
+    /// Gets the effective critical hit chance for a BeyMovement based on its material data
+    /// </summary>
+    public float GetEffectiveCriticalChance(BeyMovement bey)
+    {
+        if (!randomness.enableCriticalHits) return 0f;
+        
+        MaterialData materialData = bey?.GetAggregatedMaterialData();
+        return materialData != null ? materialData.CriticalChance: 0f;
+    }
+
+    /// <summary>
+    /// Gets the effective glancing blow chance for a BeyMovement based on its material data
+    /// </summary>
+    public float GetEffectiveGlanceChance(BeyMovement bey)
+    {
+        if (!randomness.enableGlancingBlows) return 0f;
+        
+        MaterialData materialData = bey?.GetAggregatedMaterialData();
+        return materialData != null ? materialData.GlanceChance : 0f;
     }
 
     #endregion
@@ -434,21 +449,26 @@ public class ImpactManager : MonoBehaviour
             force *= (1f + variation);
         }
 
-        // Check for critical hit
-        if (randomness.enableCriticalHits && Random.value < randomness.criticalHitChance)
+        // Get material data for critical/glance calculations
+        MaterialData attackerMaterialData = attacker.GetAggregatedMaterialData();
+        float materialCriticalChance = attackerMaterialData != null ? attackerMaterialData.CriticalChance : 0f;
+        float materialGlanceChance = attackerMaterialData != null ? attackerMaterialData.GlanceChance : 0f;
+
+        // Check for critical hit using material data
+        if (randomness.enableCriticalHits && Random.value < materialCriticalChance)
         {
             force *= randomness.criticalHitMultiplier;
             hitInfo.wasCritical = true;
             criticalHits++;
-            if (debugMode) Debug.Log("[ImpactManager] CRITICAL HIT!");
+            if (debugMode) Debug.Log($"[ImpactManager] CRITICAL HIT! ({attacker.getBeyName} - {materialCriticalChance:P2} chance)");
         }
-        // Check for glancing blow (only if not critical)
-        else if (randomness.enableGlancingBlows && Random.value < randomness.glancingBlowChance)
+        // Check for glancing blow using material data (only if not critical)
+        else if (randomness.enableGlancingBlows && Random.value < materialGlanceChance)
         {
             force *= randomness.glancingBlowMultiplier;
             hitInfo.wasGlancing = true;
             glancingBlows++;
-            if (debugMode) Debug.Log("[ImpactManager] Glancing blow...");
+            if (debugMode) Debug.Log($"[ImpactManager] Glancing blow... ({attacker.getBeyName} - {materialGlanceChance:P2} chance)");
         }
 
         // Apply knockback curve
@@ -524,16 +544,6 @@ public class ImpactManager : MonoBehaviour
             return Mathf.Abs(rb.linearVelocity.y) * factor;
         }
         return 0f;
-    }
-
-    private void ApplyAngularImpact(Rigidbody rb1, Rigidbody rb2, BeyMovement bey1, BeyMovement bey2, Vector3 direction)
-    {
-        // Apply torque based on spin difference
-        float spinDiff = bey1.getCurrentSpin - bey2.getCurrentSpin;
-        Vector3 torqueAxis = Vector3.Cross(direction, Vector3.up);
-        
-        rb1.AddTorque(torqueAxis * spinDiff * physics.torqueMultiplier, ForceMode.Impulse);
-        rb2.AddTorque(-torqueAxis * spinDiff * physics.torqueMultiplier, ForceMode.Impulse);
     }
 
     private void TransferSpin(BeyMovement bey1, BeyMovement bey2)
@@ -783,7 +793,7 @@ public class ImpactManagerEditor : Editor
         InitStyles();
         serializedObject.Update();
 
-        DrawHeader();
+        drawHeader();
         EditorGUILayout.Space(5);
 
         // Profile Section
@@ -820,7 +830,7 @@ public class ImpactManagerEditor : Editor
         serializedObject.ApplyModifiedProperties();
     }
 
-    private void DrawHeader()
+    private void drawHeader()
     {
         EditorGUILayout.BeginVertical(boxStyle);
         
@@ -1136,16 +1146,6 @@ public class ImpactManagerEditor : Editor
             
             var physics = serializedObject.FindProperty("physics");
             
-            // Angular Momentum
-            EditorGUILayout.LabelField("🌀 Angular Momentum", EditorStyles.boldLabel);
-            EditorGUILayout.PropertyField(physics.FindPropertyRelative("enableAngularImpact"));
-            if (manager.Physics.enableAngularImpact)
-            {
-                EditorGUI.indentLevel++;
-                EditorGUILayout.PropertyField(physics.FindPropertyRelative("torqueMultiplier"));
-                EditorGUI.indentLevel--;
-            }
-            
             EditorGUILayout.Space(5);
             
             // Bounce
@@ -1312,27 +1312,33 @@ public class ImpactManagerEditor : Editor
 
     private void TestRandomnessDistribution()
     {
-        int samples = 1000;
-        int crits = 0;
-        int glances = 0;
-        float totalVariation = 0f;
+        // int samples = 1000;
+        // int crits = 0;
+        // int glances = 0;
+        // float totalVariation = 0f;
         
-        for (int i = 0; i < samples; i++)
-        {
-            if (manager.Randomness.enableCriticalHits && UnityEngine.Random.value < manager.Randomness.criticalHitChance)
-                crits++;
-            else if (manager.Randomness.enableGlancingBlows && UnityEngine.Random.value < manager.Randomness.glancingBlowChance)
-                glances++;
+        // // Find a BeyMovement in the scene to test with
+        // BeyMovement testBey = FindObjectOfType<BeyMovement>();
+        // float critChance = testBey != null ? GetEffectiveCriticalChance(testBey) : manager.Randomness.criticalHitChance;
+        // float glanceChance = testBey != null ? GetEffectiveGlanceChance(testBey) : manager.Randomness.glancingBlowChance;
+        
+        // for (int i = 0; i < samples; i++)
+        // {
+        //     if (manager.Randomness.enableCriticalHits && UnityEngine.Random.value < critChance)
+        //         crits++;
+        //     else if (manager.Randomness.enableGlancingBlows && UnityEngine.Random.value < glanceChance)
+        //         glances++;
             
-            if (manager.Randomness.enableForceRandomness)
-                totalVariation += Mathf.Abs(UnityEngine.Random.Range(-manager.Randomness.forceVariation, manager.Randomness.forceVariation));
-        }
+        //     if (manager.Randomness.enableForceRandomness)
+        //         totalVariation += Mathf.Abs(UnityEngine.Random.Range(-manager.Randomness.forceVariation, manager.Randomness.forceVariation));
+        // }
         
-        Debug.Log($"[ImpactManager Test] {samples} samples:\n" +
-                  $"  Critical Hits: {crits} ({crits * 100f / samples:F1}% - Expected: {manager.Randomness.criticalHitChance * 100:F1}%)\n" +
-                  $"  Glancing Blows: {glances} ({glances * 100f / samples:F1}% - Expected: {manager.Randomness.glancingBlowChance * 100:F1}%)\n" +
-                  $"  Normal Hits: {samples - crits - glances} ({(samples - crits - glances) * 100f / samples:F1}%)\n" +
-                  $"  Avg Force Variation: {totalVariation / samples * 100:F2}%");
+        // string testBeyName = testBey != null ? testBey.getBeyName : "Default Values";
+        // Debug.Log($"[ImpactManager Test] {samples} samples ({testBeyName}):\n" +
+        //           $"  Critical Hits: {crits} ({crits * 100f / samples:F1}% - Expected: {critChance * 100:F1}%)\n" +
+        //           $"  Glancing Blows: {glances} ({glances * 100f / samples:F1}% - Expected: {glanceChance * 100:F1}%)\n" +
+        //           $"  Normal Hits: {samples - crits - glances} ({(samples - crits - glances) * 100f / samples:F1}%)\n" +
+        //           $"  Avg Force Variation: {totalVariation / samples * 100:F2}%");
     }
 
     #region Helper Methods

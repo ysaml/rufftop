@@ -51,10 +51,12 @@ public class BeyMovement : MonoBehaviour
     public string getBeyName => beyName;
     [SerializeField] bool isAI = false;
     public bool GetIsAI => isAI;
+    
+    public MaterialData GetAggregatedMaterialData() => aggregatedMaterialData;
 
     [SerializeField] float shieldBar = 100f;
     float maxShieldBar = 100f;
-    public float getShieldBar => shieldBar;
+    public float GetShieldBar => shieldBar;
     [SerializeField] float shieldRegenRate = 5f; // shield health per second based on resistance
     [SerializeField] float shieldRegenDelay = 0.5f; // delay before shield starts regenerating
     float shieldRegenTimer = 0f; // countdown timer
@@ -150,8 +152,20 @@ public class BeyMovement : MonoBehaviour
     private Link link;
     private Driver driver;
     const float inputDeadzone = 0.5f;
-    
     private BeyAIController aiController;
+    
+    [Header("Material Properties")]
+    [SerializeField] private MaterialData aggregatedMaterialData;
+    
+    // Cached material properties for quick access
+    private int totalFlatCoinBonus = 0;
+    private float totalSpinMultiplier = 1f;
+    private float totalResistanceMultiplier = 1f;
+    private float totalWeightMultiplier = 1f;
+    private float totalCriticalChance = 0f;
+
+    private float totalGlanceChance = 0f;
+    private bool materialDataDirty = true;
 
     void Awake()
     {
@@ -272,6 +286,9 @@ public class BeyMovement : MonoBehaviour
         // Force physics engine to recognize newly created colliders immediately
         // This prevents missed collisions in builds where timing differs from the editor
         Physics.SyncTransforms();
+        
+        // Update material properties after initialization
+        UpdateMaterialProperties();
     }
     public void OnMove(InputAction.CallbackContext context)
     {
@@ -324,6 +341,8 @@ public class BeyMovement : MonoBehaviour
         this.crown = crown;
         this.link = link;
         this.driver = driver;
+        materialDataDirty = true;
+        UpdateMaterialProperties();
     }
 
     public void ResetBlade()
@@ -366,6 +385,12 @@ public class BeyMovement : MonoBehaviour
         
         // Shield regeneration
         UpdateShieldRegeneration();
+        
+        // Update material properties if dirty
+        if (materialDataDirty)
+        {
+            UpdateMaterialProperties();
+        }
         
         // AI Logic is now handled by BeyAIController component
     }
@@ -670,14 +695,14 @@ public class BeyMovement : MonoBehaviour
         SoundManager.PlaySound(SoundType.BeyFall, null, 0.7f);
         ParticleEffectManager.Instance.PlayEffect(transform.position, ParticleEffectType.Death);
         GameManager.Instance.CheckForWinner();
-        AddCoins(30 + crown.materialProperties.flatCoinBonus + link.materialProperties.flatCoinBonus + driver.materialProperties.flatCoinBonus); // TODO Implement Gold passive ability
+        AddCoins(GetEffectiveCoinBonus(30)); // Material bonuses are now automatically included
     }
 
     public void Winner()
     {
         winner = true;
         AddPoints(1);
-        AddCoins(60 + crown.materialProperties.flatCoinBonus + link.materialProperties.flatCoinBonus + driver.materialProperties.flatCoinBonus); // TODO Implement Gold passive ability
+        AddCoins(GetEffectiveCoinBonus(60)); // Material bonuses are now automatically included
     }
 
     public void SetState(BeyState state)
@@ -745,11 +770,6 @@ public class BeyMovement : MonoBehaviour
         }
     }
 
-    public float GetShieldBar()
-    {
-        return shieldBar;
-    }
-
     public float GetMaxShieldBar()
     {
         return maxShieldBar;
@@ -784,5 +804,111 @@ public class BeyMovement : MonoBehaviour
             // Break top component
             driver.Break();
         }
+        // Update material properties after breaking a component
+        materialDataDirty = true;
+        UpdateMaterialProperties();
+    }
+    
+    /// <summary>
+    /// Updates the aggregated material properties from all attached components
+    /// </summary>
+    private void UpdateMaterialProperties()
+    {
+        if (!materialDataDirty) return;
+        
+        // Reset values
+        totalFlatCoinBonus = 0;
+        totalSpinMultiplier = 1f;
+        totalResistanceMultiplier = 1f;
+        totalWeightMultiplier = 1f;
+        totalCriticalChance = 0f;
+        
+        // Initialize aggregated material data if null
+        if (aggregatedMaterialData == null)
+        {
+            aggregatedMaterialData = ScriptableObject.CreateInstance<MaterialData>();
+        }
+        
+        // Aggregate from Crown
+        if (crown != null && crown.Material != null)
+        {
+            totalFlatCoinBonus += crown.Material.FlatCoinBonus;
+            totalSpinMultiplier *= crown.Material.SpinMultiplier;
+            totalResistanceMultiplier *= crown.Material.ResistanceMultiplier;
+            totalCriticalChance += crown.Material.CriticalChance;
+            totalGlanceChance += crown.Material.GlanceChance;
+        }
+        
+        // Aggregate from Link
+        if (link != null && link.Material != null)
+        {
+            totalFlatCoinBonus += link.Material.FlatCoinBonus;
+            totalSpinMultiplier *= link.Material.SpinMultiplier;
+            totalResistanceMultiplier *= link.Material.ResistanceMultiplier;
+            totalCriticalChance += link.Material.CriticalChance;
+            totalGlanceChance += link.Material.GlanceChance;
+        }
+        
+        // Aggregate from Driver
+        if (driver != null && driver.Material != null)
+        {
+            totalFlatCoinBonus += driver.Material.FlatCoinBonus;
+            totalSpinMultiplier *= driver.Material.SpinMultiplier;
+            totalResistanceMultiplier *= driver.Material.ResistanceMultiplier;
+            totalCriticalChance += driver.Material.CriticalChance;
+            totalGlanceChance += driver.Material.GlanceChance;
+        }
+        
+        // Update the aggregated material data
+        aggregatedMaterialData.SetFlatCoinBonus(totalFlatCoinBonus);
+        aggregatedMaterialData.SetCoinBonusMultiplier(totalSpinMultiplier);
+        aggregatedMaterialData.SetResistanceMultiplier(totalResistanceMultiplier);
+        aggregatedMaterialData.SetCriticalChance(totalCriticalChance);
+        aggregatedMaterialData.SetGlanceChance(totalGlanceChance);
+        
+        materialDataDirty = false;
+        
+        // Apply material modifiers to base stats
+        ApplyMaterialModifiers();
+    }
+    
+    /// <summary>
+    /// Applies material property modifiers to the bey's base stats
+    /// </summary>
+    private void ApplyMaterialModifiers()
+    {
+        // Apply multipliers to base stats (you may want to store original values)
+        // This is a basic implementation - you might want to store original values separately
+        if (totalSpinMultiplier != 1f)
+        {
+            initialSpin *= totalSpinMultiplier;
+        }
+        
+        if (totalResistanceMultiplier != 1f)
+        {
+            resistance *= totalResistanceMultiplier;
+        }
+        
+        if (totalWeightMultiplier != 1f)
+        {
+            weight *= totalWeightMultiplier;
+        }
+    }
+    
+    /// <summary>
+    /// Forces a recalculation of material properties on the next update
+    /// </summary>
+    public void RefreshMaterialProperties()
+    {
+        materialDataDirty = true;
+        UpdateMaterialProperties();
+    }
+    
+    /// <summary>
+    /// Gets the effective coin bonus including material properties
+    /// </summary>
+    public int GetEffectiveCoinBonus(int baseAmount)
+    {
+        return baseAmount + totalFlatCoinBonus;
     }
 }

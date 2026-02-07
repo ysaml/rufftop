@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 /// <summary>
 /// AI Controller for Beyblade movement and actions.
-/// Provides human-like behavior including strategic positioning, defensive/offensive modes,
+/// Provides human-like behavior including strategic positioning, tactical/offensive modes,
 /// and reactive decision-making based on game state.
 /// </summary>
 [RequireComponent(typeof(BeyMovement))]
@@ -67,7 +67,7 @@ public class BeyAIController : MonoBehaviour
     public enum AIPersonality
     {
         Aggressive,     // Constantly attacks, uses dash offensively
-        Defensive,      // Keeps distance, shields often
+        Tactical,       // Strategic positioning, opportunistic attacks, counter-attacks
         Balanced,       // Mix of both
         Adaptive,       // Changes based on situation
         Random          // Randomly selects one of the above
@@ -114,7 +114,7 @@ public class BeyAIController : MonoBehaviour
         // Handle random personality selection
         if (personality == AIPersonality.Random)
         {
-            AIPersonality[] personalityOptions = { AIPersonality.Aggressive, AIPersonality.Defensive, AIPersonality.Balanced, AIPersonality.Adaptive };
+            AIPersonality[] personalityOptions = { AIPersonality.Aggressive, AIPersonality.Tactical, AIPersonality.Balanced, AIPersonality.Adaptive };
             personality = personalityOptions[Random.Range(0, personalityOptions.Length)];
             InGameLogger.Instance.Log($"AI randomly selected personality: {personality}");
         }
@@ -184,7 +184,7 @@ public class BeyAIController : MonoBehaviour
         else
         {
             // Determine current mode based on health and personality
-            float healthPercent = beyMovement.GetShieldBar() / beyMovement.GetMaxShieldBar();
+            float healthPercent = beyMovement.GetShieldBar / beyMovement.GetMaxShieldBar();
             
             if (healthPercent < criticalHealthThreshold)
             {
@@ -201,8 +201,27 @@ public class BeyAIController : MonoBehaviour
                     case AIPersonality.Aggressive:
                         currentMode = AIMode.Aggressive;
                         break;
-                    case AIPersonality.Defensive:
-                        currentMode = AIMode.Defensive;
+                    case AIPersonality.Tactical:
+                        // Tactical personality uses different modes based on situation
+                        if (closestEnemy != null)
+                        {
+                            float distToEnemy = Vector3.Distance(transform.position, closestEnemy.transform.position);
+                            float healthRatio = beyMovement.GetShieldBar / beyMovement.GetMaxShieldBar();
+                            
+                            // When healthy and enemy is at medium range, be aggressive
+                            if (healthRatio > 0.6f && distToEnemy > 6f && distToEnemy < 10f)
+                                currentMode = AIMode.Aggressive;
+                            // When enemy is close, use positioning for counter-attacks
+                            else if (distToEnemy < 6f)
+                                currentMode = AIMode.Positioning;
+                            // Otherwise, use defensive positioning to control space
+                            else
+                                currentMode = AIMode.Defensive;
+                        }
+                        else
+                        {
+                            currentMode = AIMode.Positioning;
+                        }
                         break;
                     case AIPersonality.Balanced:
                         currentMode = Random.value > 0.5f ? AIMode.Aggressive : AIMode.Positioning;
@@ -223,11 +242,11 @@ public class BeyAIController : MonoBehaviour
     /// </summary>
     private AIMode AdaptMode()
     {
-        float healthPercent = beyMovement.GetShieldBar() / beyMovement.GetMaxShieldBar();
+        float healthPercent = beyMovement.GetShieldBar / beyMovement.GetMaxShieldBar();
         
         if (closestEnemy != null)
         {
-            float enemyHealthPercent = closestEnemy.GetShieldBar() / closestEnemy.GetMaxShieldBar();
+            float enemyHealthPercent = closestEnemy.GetShieldBar / closestEnemy.GetMaxShieldBar();
             float distanceToEnemy = Vector3.Distance(transform.position, closestEnemy.transform.position);
             
             // Immediate reaction: If enemy is very close, become aggressive regardless of health
@@ -297,50 +316,45 @@ public class BeyAIController : MonoBehaviour
             case AIMode.Defensive:
                 if (closestEnemy != null)
                 {
-                    // Evade but stay near center (Circle Strafe / Center Hugging)
-                    float preferredRadius = safeZoneRadius * 0.5f; 
+                    // Tactical defensive positioning - control space and look for openings
+                    float preferredRadius = safeZoneRadius * 0.7f; // Stay a bit further out
                     float distToCenter = Vector3.Distance(transform.position, arenaCenter.position);
+                    float distToEnemy = Vector3.Distance(transform.position, closestEnemy.transform.position);
                     
-                    // basic evasion vector
-                    Vector3 awayDirection = (transform.position - closestEnemy.transform.position).normalized;
+                    Vector3 enemyVelocity = closestEnemy.GetComponent<Rigidbody>().linearVelocity;
+                    Vector3 predictedEnemyPos = closestEnemy.transform.position + enemyVelocity * 0.5f;
                     
-                    // If we are getting too far from center, modify evasion to circle around
-                    if (distToCenter > preferredRadius)
-                    {
-                        Vector3 center = (arenaCenter.position - transform.position).normalized;
-                        
-                        // If evading would take us further out (angle between away and toCenter > 90 deg)
-                        if (Vector3.Dot(awayDirection, center) < 0.1f) 
-                        {
-                            // Calculate tangent directions
-                            Vector3 rightTangent = Vector3.Cross(center, Vector3.up);
-                            Vector3 leftTangent = -rightTangent;
-                            
-                            // Pick the tangent that is closer to our "away" direction (evades enemy best)
-                            // But also blend in some "return to center" desire
-                            Vector3 bestTangent = Vector3.Dot(awayDirection, rightTangent) > Vector3.Dot(awayDirection, leftTangent) 
-                                ? rightTangent : leftTangent;
-                                
-                            // Result is blend of tangent (circle) and simple evasion
-                            awayDirection = Vector3.Lerp(awayDirection, bestTangent, 0.8f) + (center * 0.2f);
-                            awayDirection.Normalize();
-                        }
-                    }
+                    // Create a strategic position that:
+                    // 1. Maintains optimal distance
+                    // 2. Positions for potential counter-attacks
+                    // 3. Controls center space
+                    Vector3 toEnemy = (predictedEnemyPos - transform.position).normalized;
+                    Vector3 perpendicular = Vector3.Cross(toEnemy, Vector3.up).normalized;
                     
-                    currentTarget = transform.position + awayDirection * defensiveRange;
+                    // Choose left or right based on arena position and enemy movement
+                    if (Vector3.Dot(enemyVelocity.normalized, perpendicular) > 0)
+                        perpendicular = -perpendicular; // Move opposite to enemy's lateral movement
                     
-                    // Soft clamp to preferred radius
+                    // Strategic positioning: stay at optimal range while controlling angles
+                    Vector3 optimalPosition = transform.position + (-toEnemy * 2f) + (perpendicular * 4f);
+                    
+                    // Bias towards center control
+                    optimalPosition += (arenaCenter.position - transform.position).normalized * 2f;
+                    
+                    currentTarget = optimalPosition;
+                    
+                    // Clamp to arena bounds while maintaining tactical advantage
                     Vector3 offset = currentTarget - arenaCenter.position;
                     offset.y = 0;
                     if (offset.magnitude > preferredRadius)
                     {
-                        // Don't hard clamp if it puts us on top of enemy, but bias heavily
                         currentTarget = arenaCenter.position + offset.normalized * preferredRadius;
                     }
                 }
                 else
                 {
-                    currentTarget = GetRandomPositionInArena();
+                    // When no enemy, take center control
+                    currentTarget = arenaCenter.position + Vector3.forward * 3f;
                 }
                 break;
                 
@@ -443,7 +457,7 @@ public class BeyAIController : MonoBehaviour
     /// </summary>
     private void UpdateAIAbilities()
     {
-        float healthPercent = beyMovement.GetShieldBar() / beyMovement.GetMaxShieldBar();
+        float healthPercent = beyMovement.GetShieldBar / beyMovement.GetMaxShieldBar();
         
         // Shield logic - use when health is low or after taking damage
         if (healthPercent < shieldHealthThreshold)
@@ -458,7 +472,7 @@ public class BeyAIController : MonoBehaviour
                         beyMovement.Shield();
                         lastShieldTime = Time.time;
                     }, reactionTime));
-                }else if (closestEnemy != null && currentMode == AIMode.Defensive)
+                }else if (closestEnemy != null && (currentMode == AIMode.Defensive || personality == AIPersonality.Tactical))
                 {   
                     float distanceToEnemy = Vector3.Distance(transform.position, closestEnemy.transform.position);
                     if (distanceToEnemy < 0.2f)

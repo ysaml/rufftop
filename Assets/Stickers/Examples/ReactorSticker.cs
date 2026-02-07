@@ -39,7 +39,7 @@ public class ReactorSticker : PassiveSticker
             return false;
 
         float maxShield = 100f; // Assuming max shield is 100
-        float shieldPercent = ownerBey.getShieldBar / maxShield;
+        float shieldPercent = ownerBey.GetShieldBar / maxShield;
 
         return shieldPercent < shieldThreshold;
     }
@@ -49,7 +49,7 @@ public class ReactorSticker : PassiveSticker
         if (ownerBey == null)
             return;
 
-        Log($"Reactor triggered! Shield at {ownerBey.getShieldBar}%");
+        Log($"Reactor triggered! Shield at {ownerBey.GetShieldBar}%");
         CreateExplosion();
     }
 

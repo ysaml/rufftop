@@ -33,8 +33,6 @@ public class PlayerSelectUI : MonoBehaviour
     [SerializeField] private GameObject playerJoin;
 
     [Header("Info Display")]
-    [SerializeField] private GameObject Popup;
-    [SerializeField] private TextMeshProUGUI popupInfoText;
     [SerializeField] private HeadlineController headlineController;
     
     [Header("Parts Info Texts")]
@@ -48,6 +46,9 @@ public class PlayerSelectUI : MonoBehaviour
     [SerializeField] private Sprite selectedSprite;
     [SerializeField] private TextMeshProUGUI blingInfoText;
     [SerializeField] private TextMeshProUGUI finalInfoText;
+    
+    [Header("Chip Display Systems")]
+    [SerializeField] private ChipDisplaySystem chipDisplaySystem;
     
     [Header("Error Indicators")]
     [SerializeField] private GameObject errorCrown;
@@ -787,7 +788,7 @@ public class PlayerSelectUI : MonoBehaviour
                     ActivatePart(bling, selCol, DisplayBlingInfo);
                     break;
                 case SelectionOption.OptionType.Finish:
-                    HidePartInfo();
+                    UpdateFinalChip();
                     break;
             }
         }
@@ -796,6 +797,18 @@ public class PlayerSelectUI : MonoBehaviour
         CheckForBrokenParts();
         CalculateUI();
         UpdateBeyName();
+    }
+
+    private void UpdateFinalChip()
+    {
+        if (chipDisplaySystem != null)
+        {
+            Crown selectedCrown = GetSelectedPart(SelectionOption.OptionType.Crown, crown);
+            Link selectedLink = GetSelectedPart(SelectionOption.OptionType.Link, link);
+            Driver selectedDriver = GetSelectedPart(SelectionOption.OptionType.Driver, driver);
+            Bling selectedBling = GetSelectedPart(SelectionOption.OptionType.Bling, bling);
+            chipDisplaySystem.UpdateChips(selectedCrown, selectedLink, selectedDriver, selectedBling);
+        }
     }
 
     private void UpdateIndicators(Image[] indicator, int v, int selCol)
@@ -1312,69 +1325,73 @@ public class PlayerSelectUI : MonoBehaviour
         lastFinalInfoText = newText;
     }
 
-    public void ShowPartInfo(string partName, Part part, string extraInfo = "")
-    {
-        if (Popup == null || popupInfoText == null) return;
 
-        string materialName = part.materialProperties.materialType.ToString();
-        string description = part.GetFormattedMaterialDescription();
+    private bool DisplayPartInfo<T>(string partType, T part, TextMeshProUGUI displayText, GameObject errorIndicator, ChipDisplaySystem chipDisplay = null) where T : Part
+    {
+        if (part == null)
+        {
+            if (errorIndicator != null)
+                errorIndicator.SetActive(true);
+            if (chipDisplay != null)
+                chipDisplay.HideAllChips();
+            return false;
+        }
         
-        string infoText = $"<b>{partName}</b> ({materialName})\n\n" +
-                         $"{description}\n\n" +
-                         $"{extraInfo}";
-
-        popupInfoText.text = infoText;
-        Popup.SetActive(true);
-    }
-
-    public void HidePartInfo()
-    {
-        if (Popup != null)
-            Popup.SetActive(false);
-    }
-
-    private bool DisplayPartInfo<T>(string partType, T part, TextMeshProUGUI displayText, GameObject errorIndicator) where T : Part
-    {
-        if (part == null) return false;
-        
-        ShowPartInfo($"{part.materialProperties.materialType}", part, $"[{part.spin},{part.resistance}]"+(part.IsLucky ? $"\nluck bonus: {part.LuckBonus}" : ""));
+        // Use new MaterialData system for display
+        string materialName = part.GetMaterialName();
         
         bool isBroken = part.IsBroken;
         errorIndicator.SetActive(isBroken);
         
-        if (isBroken)
-        {
-            displayText.text = $"{partType.ToLower()} (broken)";
-        }
-        else
-        {
-            displayText.text = $"{(part.IsLucky ? "🍀" : "")}{partType.ToLower()} ({part.materialProperties.materialType})";
-        }
+        // Display chips for visual feedback
+        if (chipDisplay != null)
+            chipDisplay.DisplayChipsForPart(part);
+        
+        // Optional: Still show text info
+        if (displayText != null)
+            displayText.text = $"{(part.IsLucky ? "🍀" : "")}{partType.ToLower()}";
         
         return isBroken;
     }
 
-    public bool DisplayCrownInfo(Crown crown) => DisplayPartInfo("Crown", crown, crownInfoText, errorCrown);
+    public bool DisplayCrownInfo(Crown crown) => DisplayPartInfo("Crown", crown, crownInfoText, errorCrown, chipDisplaySystem);
 
-    public bool DisplayLinkInfo(Link link) => DisplayPartInfo("Link", link, linkInfoText, errorLink);
+    public bool DisplayLinkInfo(Link link) => DisplayPartInfo("Link", link, linkInfoText, errorLink, chipDisplaySystem);
 
-    public bool DisplayDriverInfo(Driver driver) => DisplayPartInfo("Driver", driver, driverInfoText, errorDriver);
+    public bool DisplayDriverInfo(Driver driver) => DisplayPartInfo("Driver", driver, driverInfoText, errorDriver, chipDisplaySystem);
 
     public bool DisplayBlingInfo(Bling bling)
     {
-        if (bling == null) return false;
-        ShowPartInfo($"Bling {bling.materialProperties.materialType}", 
-                     bling, $"luck bonus: {bling.LuckBonus}");
-        if(bling.IsBroken)
+        if (bling == null)
         {
-            errorBling.SetActive(true);
-            blingInfoText.text = $"bling (broken)";
-        } else
-        {
-            errorBling.SetActive(false);
-            blingInfoText.text = $"bling cost: {bling.GetCost()}\nrarity: {bling.rarity}\nluck bonus: {bling.LuckBonus}";
+            if (errorBling != null)
+                errorBling.SetActive(true);
+            if (chipDisplaySystem != null)
+                chipDisplaySystem.HideAllChips();
+            return false;
         }
-        return bling.IsBroken;
+        
+        // Use new MaterialData system for display
+        string materialName = bling.GetMaterialName();
+        
+        bool isBroken = bling.IsBroken;
+        if (errorBling != null)
+            errorBling.SetActive(isBroken);
+        
+        // Display chips for visual feedback
+        if (chipDisplaySystem != null)
+            chipDisplaySystem.DisplayChipsForPart(bling);
+        
+        // Optional: Still show text info
+        if (blingInfoText != null)
+        {
+            if (isBroken)
+                blingInfoText.text = $"bling (broken)";
+            else
+                blingInfoText.text = $"bling cost: {bling.GetCost()}\nrarity: {bling.rarity}\nluck bonus: {bling.LuckBonus}";
+        }
+        
+        return isBroken;
     }
     #endregion
 

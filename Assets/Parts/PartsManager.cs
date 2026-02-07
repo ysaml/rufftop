@@ -72,7 +72,12 @@ public class PartsManager : MonoBehaviour
     public static PartsManager Instance { get; private set; }
     
     [Header("Materials")]
-    [SerializeField] private List<MaterialProperties> materialProperties;
+    [Tooltip("Reference to the MaterialDatabase ScriptableObject. If null, will use MaterialDatabase.Instance")]
+    [SerializeField] private MaterialDatabase materialDatabase;
+    
+    [Header("Legacy Materials (Deprecated)")]
+    [Tooltip("Legacy material list - Use MaterialDatabase instead")]
+    [SerializeField] private List<MaterialProperties> legacyMaterialProperties;
 
     [Header("Part Prefabs")]
     public GameObject[] crownPrefabs;
@@ -287,14 +292,36 @@ public class PartsManager : MonoBehaviour
 
     #region Cost Calculation
 
-    private int CalculateCost(int spin, int resistance, float baseCost, MaterialProperties material)
+    /// <summary>
+    /// Calculate part cost based on stats and material.
+    /// </summary>
+    private int CalculateCost(int spin, int resistance, float baseCost, MaterialData material)
+    {
+        float statTotal = spin + resistance;
+        float statMultiplier = 1f + (statTotal * costPerStatPoint);
+        
+        int materialCost = material != null ? material.AdditionalCost : 0;
+        float baseFinalCost = (baseCost * statMultiplier) + materialCost;
+        
+        // Apply variance
+        if (costVariance > 0)
+        {
+            baseFinalCost *= 1f + Random.Range(-costVariance, costVariance) / 100f;
+        }
+        
+        return Mathf.Max(1, Mathf.FloorToInt(baseFinalCost));
+    }
+
+    /// <summary>
+    /// Legacy cost calculation for backwards compatibility.
+    /// </summary>
+    private int CalculateCostLegacy(int spin, int resistance, float baseCost, MaterialProperties material)
     {
         float statTotal = spin + resistance;
         float statMultiplier = 1f + (statTotal * costPerStatPoint);
         
         float baseFinalCost = (baseCost * statMultiplier) + material.additionalCost;
         
-        // Apply variance
         if (costVariance > 0)
         {
             baseFinalCost *= 1f + Random.Range(-costVariance, costVariance) / 100f;
@@ -307,32 +334,80 @@ public class PartsManager : MonoBehaviour
 
     #region Material System
 
-    private MaterialProperties GetRandomMaterial()
+    /// <summary>
+    /// Get the active MaterialDatabase (serialized reference or singleton).
+    /// </summary>
+    private MaterialDatabase GetMaterialDatabase()
     {
-        if (materialProperties == null || materialProperties.Count == 0)
-            return new MaterialProperties { materialType = MaterialType.none, chance = new ChanceOption() };
+        if (materialDatabase != null)
+            return materialDatabase;
+        
+        return MaterialDatabase.Instance;
+    }
 
-        if (cachedMaterialChances == null || cachedMaterialChances.Length != materialProperties.Count)
+    /// <summary>
+    /// Get a random MaterialData from the database.
+    /// </summary>
+    private MaterialData GetRandomMaterial()
+    {
+        var db = GetMaterialDatabase();
+        
+        if (db != null)
+            return db.GetRandomMaterial();
+        
+        // Fallback to legacy system if no database available
+        return GetRandomMaterialLegacy();
+    }
+
+    /// <summary>
+    /// Legacy fallback for when MaterialDatabase is not available.
+    /// </summary>
+    private MaterialData GetRandomMaterialLegacy()
+    {
+        if (legacyMaterialProperties == null || legacyMaterialProperties.Count == 0)
+            return null;
+
+        if (cachedMaterialChances == null || cachedMaterialChances.Length != legacyMaterialProperties.Count)
         {
-            cachedMaterialChances = new ChanceOption[materialProperties.Count];
-            for (int i = 0; i < materialProperties.Count; i++)
-                cachedMaterialChances[i] = materialProperties[i].chance;
+            cachedMaterialChances = new ChanceOption[legacyMaterialProperties.Count];
+            for (int i = 0; i < legacyMaterialProperties.Count; i++)
+                cachedMaterialChances[i] = legacyMaterialProperties[i].chance;
         }
 
         int index = PickByChance(cachedMaterialChances);
-        return materialProperties[index];
+        
+        // Return null - caller should use legacy materialProperties directly
+        Debug.LogWarning("PartsManager: Using legacy material system. Consider setting up MaterialDatabase.");
+        return null;
     }
 
+    /// <summary>
+    /// Apply material to all renderers on a part.
+    /// </summary>
     private void ApplyMaterialToRenderers(Transform root, Material material)
     {
+        if (material == null) return;
+        
         var renderers = root.GetComponentsInChildren<Renderer>(includeInactive: false);
         
         for (int i = 0; i < renderers.Length; i++)
         {
-            // Remove all existing materials and apply only the new one
             renderers[i].sharedMaterials = new Material[] { material };
             renderers[i].gameObject.layer = beyLayerMask;
         }
+    }
+
+    /// <summary>
+    /// Apply MaterialData to a part (sets material and renders).
+    /// </summary>
+    private void ApplyMaterialToPart(Part part, MaterialData materialData)
+    {
+        if (materialData == null) return;
+        
+        part.Material = materialData;
+        
+        if (materialData.RenderMaterial != null)
+            ApplyMaterialToRenderers(part.transform, materialData.RenderMaterial);
     }
 
     #endregion
@@ -371,12 +446,13 @@ public class PartsManager : MonoBehaviour
         part.rarity = partRarity;
         part.SetIsLucky(isLucky);
         part.SetLuckBonus(isLucky ? finalSpin + finalResist : 1f);
-        part.materialProperties = GetRandomMaterial();
         
-        if (part.materialProperties.material != null)
-            ApplyMaterialToRenderers(part.transform, part.materialProperties.material);
+        // Apply material using new MaterialData system
+        MaterialData materialData = GetRandomMaterial();
+        ApplyMaterialToPart(part, materialData);
         
-        part.SetCost(CalculateCost(finalSpin, finalResist, baseCost, part.materialProperties));
+        // Calculate cost using MaterialData
+        part.SetCost(CalculateCost(finalSpin, finalResist, baseCost, materialData));
     }
 
     private void AssignAttributesTo(Crown comp)
@@ -425,8 +501,11 @@ public class PartsManager : MonoBehaviour
         comp.resistance = finalResist;
         comp.SetIsLucky(isLucky);
         comp.SetLuckBonus(isLucky ? finalSpin + finalResist : 1f);   
-        comp.rarity = partRarity; // Use inherited Rarity field
-        comp.materialProperties = GetRandomMaterial();
+        comp.rarity = partRarity;
+        
+        // Apply material using new MaterialData system
+        MaterialData materialData = GetRandomMaterial();
+        ApplyMaterialToPart(comp, materialData);
         
         comp.SetCost(Mathf.FloorToInt(baseBlingCost * rarity.costMultiplier));
     }
@@ -601,6 +680,55 @@ public class PartsManager : MonoBehaviour
     public PartStatRanges GetLinkStats() => linkStats;
     public PartStatRanges GetDriverStats() => driverStats;
     public PartStatRanges GetBlingStats() => blingStats;
+
+    #endregion
+
+    #region Material Public API
+
+    /// <summary>
+    /// Get a random material from the database.
+    /// </summary>
+    public MaterialData GetRandomMaterialData()
+    {
+        return GetRandomMaterial();
+    }
+
+    /// <summary>
+    /// Get a specific material by ID.
+    /// </summary>
+    public MaterialData GetMaterialById(string materialId)
+    {
+        var db = GetMaterialDatabase();
+        return db?.GetMaterial(materialId);
+    }
+
+    /// <summary>
+    /// Get all available materials.
+    /// </summary>
+    public System.Collections.Generic.IReadOnlyList<MaterialData> GetAllMaterials()
+    {
+        var db = GetMaterialDatabase();
+        return db?.AllMaterials;
+    }
+
+    /// <summary>
+    /// Apply a specific material to a part.
+    /// </summary>
+    public void SetPartMaterial(Part part, MaterialData material)
+    {
+        if (part == null || material == null) return;
+        ApplyMaterialToPart(part, material);
+    }
+
+    /// <summary>
+    /// Apply a specific material by ID to a part.
+    /// </summary>
+    public void SetPartMaterialById(Part part, string materialId)
+    {
+        var material = GetMaterialById(materialId);
+        if (material != null)
+            SetPartMaterial(part, material);
+    }
 
     #endregion
 }

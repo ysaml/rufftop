@@ -138,6 +138,7 @@ public class MaterialData : ScriptableObject
     #endregion
     public void SetAdditionalCost(int cost) => additionalCost = cost;
     public void SetFlatCoinBonus(int bonus) => flatCoinBonus = bonus;
+    public void SetSpinMultiplier(float multiplier) => spinMultiplier = multiplier;
     public void SetCoinBonusMultiplier(float multiplier) => coinBonusMultiplier = multiplier;
     public void SetResistanceMultiplier(float multiplier) => resistanceMultiplier = multiplier;
     public void SetCriticalChance(float chance) => criticalChance = chance;

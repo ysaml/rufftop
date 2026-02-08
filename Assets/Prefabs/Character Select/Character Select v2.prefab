@@ -630,7 +630,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &323982722482537834
 CanvasRenderer:
@@ -725,16 +725,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.HorizontalLayoutGroup
   m_Padding:
-    m_Left: 130
-    m_Right: 8
+    m_Left: 157
+    m_Right: 5
     m_Top: 0
     m_Bottom: 0
   m_ChildAlignment: 0
-  m_Spacing: 5
+  m_Spacing: 0
   m_ChildForceExpandWidth: 1
   m_ChildForceExpandHeight: 1
-  m_ChildControlWidth: 1
-  m_ChildControlHeight: 1
+  m_ChildControlWidth: 0
+  m_ChildControlHeight: 0
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
@@ -1038,7 +1038,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2268080556092413240
 CanvasRenderer:
@@ -1325,7 +1325,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7837931514624542599
 CanvasRenderer:
@@ -2312,16 +2312,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.HorizontalLayoutGroup
   m_Padding:
-    m_Left: 130
-    m_Right: 8
+    m_Left: 157
+    m_Right: 5
     m_Top: 0
     m_Bottom: 0
   m_ChildAlignment: 0
-  m_Spacing: 5
+  m_Spacing: 0
   m_ChildForceExpandWidth: 1
   m_ChildForceExpandHeight: 1
-  m_ChildControlWidth: 1
-  m_ChildControlHeight: 1
+  m_ChildControlWidth: 0
+  m_ChildControlHeight: 0
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
@@ -3095,7 +3095,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Padding:
     m_Left: -16
-    m_Right: 103
+    m_Right: 120
     m_Top: 41
     m_Bottom: 4
   m_ChildAlignment: 4
@@ -3575,7 +3575,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2507531248785294518
 CanvasRenderer:
@@ -3725,7 +3725,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &267343841250899597
 CanvasRenderer:
@@ -4150,7 +4150,7 @@ MonoBehaviour:
   countdownDuration: 3
   countdownProgressImage: {fileID: 550341068559656140}
   countdownUI: {fileID: 24201634966810577}
-  aiSelectionInterval: 1
+  aiSelectionInterval: 0.5
   enableSmartSelection: 1
   isLinked: 0
 --- !u!114 &5699176956075916194
@@ -4238,7 +4238,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &8272301734727186038
 RectTransform:
   m_ObjectHideFlags: 0
@@ -4792,7 +4792,7 @@ RectTransform:
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 115, y: 25}
+  m_SizeDelta: {x: 125, y: 25}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!114 &7897340108456744761
 MonoBehaviour:
@@ -7374,7 +7374,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4705477637130584959
 CanvasRenderer:
@@ -8627,7 +8627,7 @@ RectTransform:
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 115, y: 25}
+  m_SizeDelta: {x: 125, y: 25}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!114 &8381113667934132849
 MonoBehaviour:
@@ -9435,7 +9435,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8594501767890087256
 CanvasRenderer:
@@ -9918,16 +9918,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.HorizontalLayoutGroup
   m_Padding:
-    m_Left: 130
-    m_Right: 8
+    m_Left: 157
+    m_Right: 5
     m_Top: 0
     m_Bottom: 0
   m_ChildAlignment: 0
-  m_Spacing: 5
+  m_Spacing: 0
   m_ChildForceExpandWidth: 1
   m_ChildForceExpandHeight: 1
-  m_ChildControlWidth: 1
-  m_ChildControlHeight: 1
+  m_ChildControlWidth: 0
+  m_ChildControlHeight: 0
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
@@ -10819,7 +10819,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6475398651674606381
 CanvasRenderer:
@@ -11047,7 +11047,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7622692251745982883
 CanvasRenderer:
@@ -11290,7 +11290,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8529802046799583658
 CanvasRenderer:
@@ -11515,7 +11515,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3454737825111871694
 CanvasRenderer:
@@ -11820,7 +11820,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1746516915236305556
 CanvasRenderer:
@@ -12107,7 +12107,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2606242956195118608
 CanvasRenderer:
@@ -13152,7 +13152,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &3670512841858649066
 CanvasRenderer:
@@ -13723,7 +13723,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8915365578156076634
 CanvasRenderer:
@@ -14277,7 +14277,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7461770868725356321
 CanvasRenderer:
@@ -14922,7 +14922,7 @@ RectTransform:
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 115, y: 25}
+  m_SizeDelta: {x: 125, y: 25}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!114 &3020692314418030272
 MonoBehaviour:
@@ -15714,7 +15714,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6861373847440626991
 CanvasRenderer:
@@ -15789,7 +15789,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 18.666666, y: 23.25}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2811227867560030833
 CanvasRenderer:

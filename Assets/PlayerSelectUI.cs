@@ -115,6 +115,11 @@ public class PlayerSelectUI : MonoBehaviour
     private Coroutine countdownCoroutine = null;
     private Coroutine longPressCheckCoroutine = null;
     
+    // Movement input holding with interval
+    private Vector2 heldMoveInput = Vector2.zero;
+    private float moveInputInterval = 0.8f; // Time between each movement when held
+    private float moveInputTimer = 0f;
+    
     private Dictionary<int, int> selectedColsPerRow = new Dictionary<int, int>();
     private Dictionary<SelectionOption.OptionType, int> optionTypeToIndex = new Dictionary<SelectionOption.OptionType, int>();
     
@@ -170,6 +175,20 @@ public class PlayerSelectUI : MonoBehaviour
         Initialize();
     }
 
+    void Update()
+    {
+        // Handle held movement input with interval
+        if (heldMoveInput != Vector2.zero && !isInGame && !isReady)
+        {
+            moveInputTimer -= Time.deltaTime;
+            if (moveInputTimer <= 0f)
+            {
+                MoveCursor(heldMoveInput);
+                moveInputTimer = moveInputInterval;
+            }
+        }
+    }
+
     public void Initialize()
     {
         if(isInitialized) return;
@@ -193,7 +212,6 @@ public class PlayerSelectUI : MonoBehaviour
         // UpdateFinalChip(); // update so that the chip will get the first info
         // UpdateScore();
         // UpdateCoins();
-        Debug.Log($"PlayerSelectUI: PlayerSelectUI initialized for Player");
     }
 
     void OnEnable()
@@ -919,12 +937,23 @@ public class PlayerSelectUI : MonoBehaviour
         // 1. Basic Checks
         if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
         if (isInGame) return;
-        // Only process move input on relevant phases to avoid reacting on every callback phase.
+        
+        // Extract value
+        Vector2 v = context.ReadValue<Vector2>();
+        
+        // Handle input based on phase
         if (context.performed)
         {
-            // 2. Extract value using ReadValue<T> instead of Get<T>
-            Vector2 v = context.ReadValue<Vector2>();
+            // Initial input - process immediately and start holding timer
             MoveCursor(v);
+            heldMoveInput = v;
+            moveInputTimer = moveInputInterval;
+        }
+        else if (context.canceled)
+        {
+            // Input released - stop holding
+            heldMoveInput = Vector2.zero;
+            moveInputTimer = 0f;
         }
     }
 

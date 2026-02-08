@@ -182,10 +182,6 @@ public class BeyMovement : MonoBehaviour
     }
     void Start()
     {
-        selfRigidbody.useGravity = false;
-        selfRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        selfRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
-
         // start with NO initial spin by default
         currentSpin = 0f;
         dashCooldown = initialDashCooldown;
@@ -248,6 +244,8 @@ public class BeyMovement : MonoBehaviour
 
         selfRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         selfRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
+
+        directionIndicator.gameObject.SetActive(true);
         // Add AI controller if this is an AI bey and it doesn't have one
         if (isAI && aiController == null)
         {
@@ -261,9 +259,6 @@ public class BeyMovement : MonoBehaviour
         }
 
         StartCoroutine(UpdateCollider());
-
-        // Update material properties after initialization
-        UpdateMaterialProperties();
     }
 
     private IEnumerator UpdateCollider()
@@ -375,12 +370,12 @@ public class BeyMovement : MonoBehaviour
         this.crown = crown;
         this.link = link;
         this.driver = driver;
-        materialDataDirty = true;
         UpdateMaterialProperties();
     }
 
     public void ResetBlade()
     {
+        directionIndicator.gameObject.SetActive(false);
         CurrentState = BeyState.Offline;
         selfRigidbody.collisionDetectionMode = CollisionDetectionMode.Discrete;
         selfRigidbody.isKinematic = true;
@@ -411,22 +406,12 @@ public class BeyMovement : MonoBehaviour
         // Update cooldowns
         shieldCooldown -= Time.deltaTime;
         dashCooldown -= Time.deltaTime;
-        
         // Update recovery timer
         recoveryTimer = Mathf.Max(0f, recoveryTimer - Time.deltaTime);
-        
         // Update buffer timers and check for buffered inputs
         UpdateBufferSystem();
-        
         // Shield regeneration
         UpdateShieldRegeneration();
-        
-        // Update material properties if dirty
-        if (materialDataDirty)
-        {
-            UpdateMaterialProperties();
-        }
-        
         // AI Logic is now handled by BeyAIController component
     }
 
@@ -473,30 +458,33 @@ public class BeyMovement : MonoBehaviour
 
     private void ApplyMovement()
     {
+        // No input means no force applied
+        if (Mathf.Abs(moveInput.x) <= inputDeadzone && Mathf.Abs(moveInput.y) <= inputDeadzone)
+        {
+            return;
+        }
+        
         // Calculate turn speed modifier based on recovery state
         float turnSpeedModifier = IsInRecovery ? (1f - recoveryTurnSpeedReduction) : 1f;
         
-        // Lerp to target direction if input is significant
-        if (Mathf.Abs(moveInput.x) > inputDeadzone || Mathf.Abs(moveInput.y) > inputDeadzone)
+        // Lerp to target direction with input
+        Vector3 targetDirection = new Vector3(moveInput.x, 0f, moveInput.y).normalized;
+        
+        // Calculate dot product to detect sharp direction changes
+        float directionDot = Vector3.Dot(currentMoveDirection, targetDirection);
+        
+        // Use faster lerping for sharp turns (when directions are more opposite)
+        float baseLerpSpeed = directionLerpSpeed;
+        if (directionDot < 0.3f) // Sharp turn detected
         {
-            Vector3 targetDirection = new Vector3(moveInput.x, 0f, moveInput.y).normalized;
-            
-            // Calculate dot product to detect sharp direction changes
-            float directionDot = Vector3.Dot(currentMoveDirection, targetDirection);
-            
-            // Use faster lerping for sharp turns (when directions are more opposite)
-            float baseLerpSpeed = directionLerpSpeed;
-            if (directionDot < 0.3f) // Sharp turn detected
-            {
-                baseLerpSpeed *= 1.25f; // Double the lerp speed for sharp turns
-            }
-            
-            // Reduced penalty for low shield to make movement more responsive
-            float effectiveLerpSpeed = baseLerpSpeed * turnSpeedModifier * (lowShield ? 0.2f : 1f);
-            
-            // Use Slerp for smoother directional transitions
-            currentMoveDirection = Vector3.Slerp(currentMoveDirection, targetDirection, effectiveLerpSpeed * Time.fixedDeltaTime).normalized;
+            baseLerpSpeed *= 1.25f; // Double the lerp speed for sharp turns
         }
+        
+        // Reduced penalty for low shield to make movement more responsive
+        float effectiveLerpSpeed = baseLerpSpeed * turnSpeedModifier * (lowShield ? 0.2f : 1f);
+        
+        // Use Slerp for smoother directional transitions
+        currentMoveDirection = Vector3.Slerp(currentMoveDirection, targetDirection, effectiveLerpSpeed * Time.fixedDeltaTime).normalized;
         
         // Calculate target velocity based on current direction
         Vector3 targetVelocity = currentSpin * moveSpeed * spinToMoveSpeedRatio * currentMoveDirection;
@@ -844,25 +832,39 @@ public class BeyMovement : MonoBehaviour
 
     public void BreakRandomComponent()
     {
-        float randomValue = Random.value;
-        if (randomValue < 0.33f)
+        // Check for fragile parts first and break the first fragile one found
+        if (crown != null && crown.IsFragile())
         {
-            // Break left component
             crown.Break();
         }
-        else if (randomValue < 0.66f)
+        else if (link != null && link.IsFragile())
         {
-            // Break right component
             link.Break();
+        }
+        else if (driver != null && driver.IsFragile())
+        {
+            driver.Break();
         }
         else
         {
-            // Break top component
-            driver.Break();
+            // If no fragile parts, break a random component
+            float randomValue = Random.value;
+            if (randomValue < 0.33f)
+            {
+                // Break left component
+                crown.Break();
+            }
+            else if (randomValue < 0.66f)
+            {
+                // Break right component
+                link.Break();
+            }
+            else
+            {
+                // Break top component
+                driver.Break();
+            }
         }
-        // Update material properties after breaking a component
-        materialDataDirty = true;
-        UpdateMaterialProperties();
     }
     
     /// <summary>
@@ -917,7 +919,7 @@ public class BeyMovement : MonoBehaviour
         
         // Update the aggregated material data
         aggregatedMaterialData.SetFlatCoinBonus(totalFlatCoinBonus);
-        aggregatedMaterialData.SetCoinBonusMultiplier(totalSpinMultiplier);
+        aggregatedMaterialData.SetSpinMultiplier(totalSpinMultiplier);
         aggregatedMaterialData.SetResistanceMultiplier(totalResistanceMultiplier);
         aggregatedMaterialData.SetCriticalChance(totalCriticalChance);
         aggregatedMaterialData.SetGlanceChance(totalGlanceChance);

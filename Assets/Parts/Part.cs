@@ -47,7 +47,7 @@ public class Part : MonoBehaviour
     /// </summary>
     public MaterialData Material
     {
-        get => materialData != null ? materialData : MaterialDatabase.Instance?.DefaultMaterial;
+        get => (materialData != null && !IsBroken) ? materialData : MaterialDatabase.Instance.DefaultMaterial;
         set => materialData = value;
     }
     
@@ -57,7 +57,7 @@ public class Part : MonoBehaviour
     /// </summary>
     public MaterialProperties materialProperties
     {
-        get => ConvertToLegacy(materialData);
+        get => ConvertToLegacy(Material);
         set => ApplyFromLegacy(value);
     }
     #endregion

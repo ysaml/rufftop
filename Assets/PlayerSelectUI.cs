@@ -132,7 +132,7 @@ public class PlayerSelectUI : MonoBehaviour
     private Coroutine aiSelectionCoroutine;
     private bool isAISelecting = false;
     [SerializeField] private float aiSelectionInterval = 0.1f;
-    [SerializeField] private bool enableSmartSelection = true;
+    [SerializeField] private bool enableSmartSelection = false;
     #endregion
 
     #region Public Properties
@@ -141,7 +141,13 @@ public class PlayerSelectUI : MonoBehaviour
     public bool isAIPlayer => isAI;
     public void SetIsAI(bool ai)
     {
-        isAI = ai;
+        if(ai) {
+            isAI = ai;
+            enableSmartSelection = true;
+        } else {
+            isAI = false;
+            enableSmartSelection = false;
+        }
     }
     
     [ContextMenu("Start AI Selection")]
@@ -515,7 +521,7 @@ public class PlayerSelectUI : MonoBehaviour
             SoundManager.PlaySound(SoundType.UISelect, null, 0.5f);
             
             // Wait before moving to next row
-            yield return new WaitForSeconds(aiSelectionInterval);
+            yield return new WaitForSecondsRealtime(aiSelectionInterval);
         }
         // if its within the budget buy it
         if (mainBey != null && mainBey.getCoins >= totalCost)
@@ -558,12 +564,8 @@ public class PlayerSelectUI : MonoBehaviour
             float bestValue = float.MinValue;
             bool foundNonBroken = false;
             
-            for (int colIndex = 0; colIndex < rowLen; colIndex++)
+            for (int colIndex = 1; colIndex < rowLen; colIndex++)
             {
-                // Skip broken parts
-                if (IsPartBrokenAt(rowIndex, colIndex))
-                    continue;
-                    
                 float value = CalculatePartValue(rowIndex, colIndex);
                 
                 if (value > bestValue)
@@ -577,8 +579,8 @@ public class PlayerSelectUI : MonoBehaviour
             // If no non-broken parts found, fall back to first available part
             if (!foundNonBroken)
             {
-                Debug.LogWarning($"AI: No non-broken parts found for row {rowIndex}, using first available part");
-                bestIndex = 0;
+                InGameLogger.Instance.LogWarning($"AI: No non-broken parts found for row {rowIndex}, using second available part");
+                bestIndex = 1;
             }
             
             idealSelections.Add(bestIndex);
@@ -643,9 +645,6 @@ public class PlayerSelectUI : MonoBehaviour
             
             for (int colIndex = 0; colIndex < rowLen; colIndex++)
             {
-                // Skip broken parts
-                if (IsPartBrokenAt(worstPartRow, colIndex))
-                    continue;
                     
                 int costWithAlternative = currentTotalCost - GetPartCostAt(worstPartRow, bestSelections[worstPartRow]) + GetPartCostAt(worstPartRow, colIndex);
                 
@@ -688,8 +687,6 @@ public class PlayerSelectUI : MonoBehaviour
                 // First try to find cheapest non-broken part
                 for (int colIndex = 0; colIndex < rowLen; colIndex++)
                 {
-                    if (IsPartBrokenAt(rowIndex, colIndex))
-                        continue;
                         
                     int cost = GetPartCostAt(rowIndex, colIndex);
                     if (cost < cheapestCost)
@@ -923,11 +920,12 @@ public class PlayerSelectUI : MonoBehaviour
         if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
         if (isInGame) return;
         // Only process move input on relevant phases to avoid reacting on every callback phase.
-        if (!context.performed && !context.canceled) return;
-
-        // 2. Extract value using ReadValue<T> instead of Get<T>
-        Vector2 v = context.ReadValue<Vector2>();
-        MoveCursor(v);
+        if (context.performed)
+        {
+            // 2. Extract value using ReadValue<T> instead of Get<T>
+            Vector2 v = context.ReadValue<Vector2>();
+            MoveCursor(v);
+        }
     }
 
     private void MoveCursor(Vector2 v)
@@ -1138,15 +1136,15 @@ public class PlayerSelectUI : MonoBehaviour
             {
                 case SelectionOption.OptionType.Crown:
                     ActivatePart(crown, selCol, DisplayCrownInfo);
-                    UpdateIndicators(crownIndicator, crown != null ? crown.Count : 0, selCol);
+                    UpdateIndicators(crownIndicator, crown, selCol);
                     break;
                 case SelectionOption.OptionType.Link:
                     ActivatePart(link, selCol, DisplayLinkInfo);
-                    UpdateIndicators(linkIndicator, link != null ? link.Count : 0, selCol);
+                    UpdateIndicators(linkIndicator, link, selCol);
                     break;
                 case SelectionOption.OptionType.Driver:
                     ActivatePart(driver, selCol, DisplayDriverInfo);
-                    UpdateIndicators(driverIndicator, driver != null ? driver.Count : 0, selCol);
+                    UpdateIndicators(driverIndicator, driver, selCol);
                     break;
                 case SelectionOption.OptionType.Bling:
                     ActivatePart(bling, selCol, DisplayBlingInfo);
@@ -1175,12 +1173,37 @@ public class PlayerSelectUI : MonoBehaviour
         }
     }
 
-    private void UpdateIndicators(Image[] indicator, int v, int selCol)
+    private void UpdateIndicators<T>(Image[] indicator, List<T> parts, int selCol) where T : Part
     {
-        if (indicator == null) return;
+        if (indicator == null || parts == null) return;
 
-        int count = Mathf.Max(0, v);
+        int count = Mathf.Max(0, parts.Count);
         int selected = Mathf.Clamp(selCol, 0, Mathf.Max(0, count - 1));
+
+        // Find cheapest and 2nd cheapest parts
+        int cheapestIdx = -1;
+        int secondCheapestIdx = -1;
+        int minCost = int.MaxValue;
+        int secondMinCost = int.MaxValue;
+
+        for (int i = 0; i < count; i++)
+        {
+            if (parts[i] == null) continue;
+            int cost = parts[i].GetCost();
+            
+            if (cost < minCost)
+            {
+                secondMinCost = minCost;
+                secondCheapestIdx = cheapestIdx;
+                minCost = cost;
+                cheapestIdx = i;
+            }
+            else if (cost < secondMinCost)
+            {
+                secondMinCost = cost;
+                secondCheapestIdx = i;
+            }
+        }
 
         for (int i = 0; i < indicator.Length; i++)
         {
@@ -1192,6 +1215,27 @@ public class PlayerSelectUI : MonoBehaviour
             if (!active) continue;
 
             img.sprite = (i == selected) ? selectedSprite : notSelectedSprite;
+            // Color logic
+            Color displayColor = Color.white; // Default color
+            if (i < parts.Count && parts[i] != null)
+            {
+                // Check if broken (red)
+                if (parts[i].IsBroken)
+                {
+                    displayColor = Color.red;
+                }
+                // Check if cheapest (green)
+                else if (i == cheapestIdx)
+                {
+                    displayColor = Color.green;
+                }
+                // Check if 2nd cheapest (lighter green/yellow-green)
+                else if (i == secondCheapestIdx)
+                {
+                    displayColor = new Color(0.5f, 1f, 0.5f); // Light green
+                }
+            }
+            img.color = displayColor;
         }
     }
 
@@ -1440,15 +1484,6 @@ public class PlayerSelectUI : MonoBehaviour
         mainBey.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         mainBey.transform.localScale = Vector3.one;
         // remove all the parts except the active one
-        RemovePartsExceptActive(beyCrown.transform);
-        RemovePartsExceptActive(beyLink.transform);
-        RemovePartsExceptActive(beyDriver.transform);
-        RemovePartsExceptActive(beyBling.transform);
-
-        ClearPartsExceptActive(crown);
-        ClearPartsExceptActive(link);
-        ClearPartsExceptActive(driver);
-        ClearPartsExceptActive(bling);
         for (int i = 0; i < availableOptions.Count; i++)
         {
             selectedColsPerRow[i] = 0;
@@ -1464,6 +1499,19 @@ public class PlayerSelectUI : MonoBehaviour
         //     StartAISelection();
         // }
         SoundManager.PlaySound(SoundType.UIShopStart, null, 0.7f);
+    }
+
+    public void StartGame()
+    {
+        RemovePartsExceptActive(beyCrown.transform);
+        RemovePartsExceptActive(beyLink.transform);
+        RemovePartsExceptActive(beyDriver.transform);
+        RemovePartsExceptActive(beyBling.transform);
+
+        ClearPartsExceptActive(crown);
+        ClearPartsExceptActive(link);
+        ClearPartsExceptActive(driver);
+        ClearPartsExceptActive(bling);
     }
 
     void OpenNormalShop()

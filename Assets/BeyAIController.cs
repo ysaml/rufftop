@@ -11,6 +11,7 @@ using System.Collections.Generic;
 public class BeyAIController : MonoBehaviour
 {
     [Header("AI Behavior Settings")]
+    [SerializeField] private bool isRandom = true;
     [SerializeField] private AIPersonality personality = AIPersonality.Balanced;
     [SerializeField] private difficulty aiDifficulty = difficulty.Medium;
     [SerializeField] private float reactionTime = 0.3f; // Time delay for AI reactions (simulates human reaction)
@@ -70,7 +71,6 @@ public class BeyAIController : MonoBehaviour
         Tactical,       // Strategic positioning, opportunistic attacks, counter-attacks
         Balanced,       // Mix of both
         Adaptive,       // Changes based on situation
-        Random          // Randomly selects one of the above
     }
 
     public enum difficulty
@@ -79,7 +79,6 @@ public class BeyAIController : MonoBehaviour
         Medium,
         Hard,
         Expert,
-        Random          // Randomly selects one of the above
     }
     
     private enum AIMode
@@ -111,20 +110,15 @@ public class BeyAIController : MonoBehaviour
 
     public void ResetAI()
     {
-        // Handle random personality selection
-        if (personality == AIPersonality.Random)
-        {
-            AIPersonality[] personalityOptions = { AIPersonality.Aggressive, AIPersonality.Tactical, AIPersonality.Balanced, AIPersonality.Adaptive };
-            personality = personalityOptions[Random.Range(0, personalityOptions.Length)];
-            InGameLogger.Instance.Log($"AI randomly selected personality: {personality}");
-        }
-
         // Handle random difficulty selection
-        if (aiDifficulty == difficulty.Random)
+        if (isRandom)
         {
             difficulty[] difficultyOptions = { difficulty.Easy, difficulty.Medium, difficulty.Hard, difficulty.Expert };
             aiDifficulty = difficultyOptions[Random.Range(0, difficultyOptions.Length)];
             InGameLogger.Instance.Log($"AI randomly selected difficulty: {aiDifficulty}");
+            AIPersonality[] personalityOptions = { AIPersonality.Aggressive, AIPersonality.Tactical, AIPersonality.Balanced, AIPersonality.Adaptive };
+            personality = personalityOptions[Random.Range(0, personalityOptions.Length)];
+            InGameLogger.Instance.Log($"AI randomly selected personality: {personality}");
         }
 
         switch (aiDifficulty)

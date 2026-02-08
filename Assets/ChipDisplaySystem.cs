@@ -417,12 +417,12 @@ public class ChipDisplaySystem : MonoBehaviour
             return StatTier.High;
         else if (normalizedValue >= 0.6f)
             return StatTier.Medium;
-        else if (normalizedValue >= 0.4f)
+        else if (normalizedValue >= 0.5f)
             return StatTier.Medium;
-        else if (normalizedValue >= 0.2f)
+        else if (normalizedValue >= 0.3f)
             return StatTier.Low;
         else if (normalizedValue > 0f)
-            return StatTier.Low;
+            return StatTier.None;
         else
             return StatTier.None; // Only if value is exactly 0
     }

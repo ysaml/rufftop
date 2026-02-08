@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using System.Collections.Generic;
+using SmallHedge.SoundManager;
 
 public class DebugSystemManager : MonoBehaviour
 {
@@ -163,23 +164,21 @@ public class DebugSystemManager : MonoBehaviour
         MainMenuController.Instance.HideMainMenu();
         if (spawnManager != null)
         {
-            var players = spawnManager.GetAllPlayerSelectUIs();
-            if (players != null && players.Count > 0)
+            var player = spawnManager.GetOnePlayerSelectUI(0);
+            if (player != null)
             {
-                foreach (var player in players)
+                if (!player.IsReady())
                 {
-                    if (player != null && !player.IsReady())
-                    {
-                        // Try to force ready state - may need to adjust based on your PlayerSelectUI implementation
-                        // TODO : fix , not working movement
-                        player.Initialize();
-                        player.InitializeBuild(true); // Fast build 
-                        player.GetMainBey().StartSpinGradual(3f);
-                    }
+                    // Try to force ready state - may need to adjust based on your PlayerSelectUI implementation
+                    // TODO : fix , not working movement
+                    player.Initialize();
+                    player.InitializeBuild(true); // Fast build 
+                    player.GetMainBey().StartSpinGradual(3f);
                 }
-                
-                // Start the game
-                StartCoroutine(GameManager.Instance.StartGame());
+                SoundManager.PlaySound(SoundType.GameStart, null, 1.2f);
+                AdvancedCameraController.Instance.StartFollow();
+                InGameUIController.Instance.StartSequence();
+                GameManager.Instance.OnCountdownComplete();
             }
             else
             {

@@ -126,7 +126,7 @@
                 {
                     "name": "",
                     "id": "a77286b2-9383-4b46-a9d5-6e504041a8ad",
-                    "path": "<Keyboard>/x",
+                    "path": "<Keyboard>/j",
                     "interactions": "",
                     "processors": "",
                     "groups": ";Keyboard",
@@ -148,7 +148,7 @@
                 {
                     "name": "",
                     "id": "dd183ac5-bde3-4d22-b585-6c5eaa66194b",
-                    "path": "<Keyboard>/c",
+                    "path": "<Keyboard>/k",
                     "interactions": "",
                     "processors": "",
                     "groups": ";Keyboard",

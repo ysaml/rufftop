@@ -70,6 +70,24 @@ AudioMixerEffectController:
   m_SendTarget: {fileID: 0}
   m_EnableWetMix: 0
   m_Bypass: 0
+--- !u!244 &-5987565100193227223
+AudioMixerEffectController:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 
+  m_EffectID: 5abad0cb721772e4d8c67d796d9fb621
+  m_EffectName: Lowpass
+  m_MixLevel: 7b5a650b186dafb4aa04390b2818bd71
+  m_Parameters:
+  - m_ParameterName: Cutoff freq
+    m_GUID: d8d3f47c352d999459ebc0558fa318a5
+  - m_ParameterName: Resonance
+    m_GUID: c04109a4b8ab49f4ca02b59e61376069
+  m_SendTarget: {fileID: 0}
+  m_EnableWetMix: 0
+  m_Bypass: 0
 --- !u!244 &-5268504012692392091
 AudioMixerEffectController:
   m_ObjectHideFlags: 3
@@ -108,6 +126,7 @@ AudioMixerGroupController:
   m_Effects:
   - {fileID: 1706292892268166377}
   - {fileID: 1687040792797691824}
+  - {fileID: -5987565100193227223}
   m_UserColorIndex: 0
   m_Mute: 0
   m_Solo: 0
@@ -218,8 +237,8 @@ AudioMixerSnapshotController:
     8ce037e3a4ee1784b98546e281d12806: 10
     d09f52048be330e40aa11cb527feba13: -1304
     bad7eb6451ea5df4687628e4c622faeb: 0.684
-    73dd1c84622f20843b1cb02a4ea081e3: 2.4583216
-    5532b8e505c1f9c43a987eba27921ab0: 1.8023224
+    73dd1c84622f20843b1cb02a4ea081e3: -6.9910693
+    5532b8e505c1f9c43a987eba27921ab0: -8.28474
     e3a264167b8a856439d064c8ef98a05e: 2.76
     65eceb96959f1924c8248818a733c71a: 1.1239997
     83d2c3b8fc82b2e4fbf82bc5f744c8f2: 3.5

@@ -45,41 +45,31 @@ public class PlayerSelectController : MonoBehaviour
 
     public void OnMove(InputAction.CallbackContext context)
     {
-        if (context.performed)
+        if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) {
+            playerBey.OnMove(context);
+        }else if(GameManager.Instance.CurrentState == GameManager.GameStates.PlayerSelect)
         {
-            if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) {
-                playerBey.OnMove(context);
-            }else if(GameManager.Instance.CurrentState == GameManager.GameStates.PlayerSelect)
-            {
-                playerInput.OnMove(context); 
-            }
+            playerInput.OnMove(context); 
         }
     }
 
     public void OnSelect(InputAction.CallbackContext context)
     {
-        if (context.performed)
+        if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect)
         {
-            if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect)
-            {
-                playerBey.Dash();
-            }else if(GameManager.Instance.CurrentState == GameManager.GameStates.PlayerSelect)
-            {
-                playerInput.OnSelect();
-            }
+            playerBey.Dash();
+        }else if(GameManager.Instance.CurrentState == GameManager.GameStates.PlayerSelect)
+        {
+            playerInput.OnSelect();
         }
     }
 
     // This handles the "performed" phase from PlayerInput events (used for in-game Shield)
     public void OnCancel(InputAction.CallbackContext context)
     {
-        if (context.performed)
+        if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect)
         {
-            if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect)
-            {
-                playerBey.Shield();
-            }
-            // PlayerSelect cancel is handled by OnCancelStarted/OnCancelReleased
+            playerBey.Shield();
         }
     }
 

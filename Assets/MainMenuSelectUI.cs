@@ -152,10 +152,17 @@ public class MainMenuSelectUI : MonoBehaviour
     #region Settings Initialization
     private void InitializeSettings()
     {
-        // Initialize resolution dropdown
+        // Initialize resolution dropdown with predefined 16:9 resolutions
         if (resolutionDropdown != null)
         {
-            availableResolutions = Screen.resolutions;
+            // Define 3 common 16:9 resolutions
+            availableResolutions = new Resolution[]
+            {
+                new(){ width = 1920, height = 1080, refreshRateRatio = new RefreshRate { numerator = 60, denominator = 1 } },
+                new(){ width = 1600, height = 900, refreshRateRatio = new RefreshRate { numerator = 60, denominator = 1 } },
+                new() { width = 1280, height = 720, refreshRateRatio = new RefreshRate { numerator = 60, denominator = 1 } }
+            };
+            
             resolutionDropdown.ClearOptions();
             
             List<string> options = new List<string>();
@@ -163,9 +170,10 @@ public class MainMenuSelectUI : MonoBehaviour
             
             for (int i = 0; i < availableResolutions.Length; i++)
             {
-                string option = $"{availableResolutions[i].width} x {availableResolutions[i].height} @ {availableResolutions[i].refreshRateRatio.value:F0}Hz";
+                string option = $"{availableResolutions[i].width} x {availableResolutions[i].height}";
                 options.Add(option);
                 
+                // Set default to 1920x1080 if current resolution matches, otherwise keep first option
                 if (availableResolutions[i].width == Screen.currentResolution.width &&
                     availableResolutions[i].height == Screen.currentResolution.height)
                 {
@@ -362,6 +370,11 @@ public class MainMenuSelectUI : MonoBehaviour
     public void SetFullscreen(bool isFullscreen)
     {
         Screen.fullScreen = isFullscreen;
+        if(!isFullscreen)
+        {
+            Screen.fullScreenMode = FullScreenMode.Windowed;
+            Screen.SetResolution(1024, 576, false);
+        }
         PlayerPrefs.SetInt(FULLSCREEN_KEY, isFullscreen ? 1 : 0);
     }
 
@@ -771,9 +784,9 @@ public class MainMenuSelectUI : MonoBehaviour
         if (availableResolutions != null && currentResolutionIndex < availableResolutions.Length)
         {
             var res = availableResolutions[currentResolutionIndex];
-            return $"rez {res.width}x{res.height}";
+            return $"{res.width}x{res.height}";
         }
-        return $"rez {Screen.currentResolution.width}x{Screen.currentResolution.height}";
+        return $"{Screen.currentResolution.width}x{Screen.currentResolution.height}";
     }
     
     private string GetQualityDisplayText()

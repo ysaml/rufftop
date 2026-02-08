@@ -96,9 +96,10 @@ public class BeyMovement : MonoBehaviour
     [SerializeField] float moveSpeed = 10f; // Speed multiplier for directional movement
     [SerializeField] float maxMoveSpeed = 15f; // Maximum velocity from player input
     [SerializeField] float moveAcceleration = 20f; // How fast the bey accelerates
-    [SerializeField] float directionLerpSpeed = 5f; // How fast the direction lerps to target
+    [SerializeField] float directionLerpSpeed = 15f; // How fast the direction lerps to target
     [SerializeField] float initialShieldCooldown = 3f;
     [SerializeField] float initialDashCooldown = 3f;
+    [SerializeField] Transform directionIndicator;
     float shieldCooldown = 3f;
     public float GetCurrentShieldCooldown => shieldCooldown;
     public float GetInitialShieldCooldown => initialShieldCooldown;
@@ -151,7 +152,7 @@ public class BeyMovement : MonoBehaviour
     private Crown crown;
     private Link link;
     private Driver driver;
-    const float inputDeadzone = 0.5f;
+    const float inputDeadzone = 0.1f;
     private BeyAIController aiController;
     
     [Header("Material Properties")]
@@ -244,7 +245,7 @@ public class BeyMovement : MonoBehaviour
         this.resistance = resistance;
         this.weight = weight;
         this.isAI = isAI;
-        
+
         selfRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         selfRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
         // Add AI controller if this is an AI bey and it doesn't have one
@@ -258,38 +259,71 @@ public class BeyMovement : MonoBehaviour
             Destroy(aiController);
             aiController = null;
         }
-        
-        // refresh mesh colliders
-        List<MeshRenderer> childrens = new ();
+
+        StartCoroutine(UpdateCollider());
+
+        // Update material properties after initialization
+        UpdateMaterialProperties();
+    }
+
+    private IEnumerator UpdateCollider()
+    {
+        // Collect all mesh renderers from the parts
+        List<MeshRenderer> childrens = new();
         foreach (var obj in objectsToAddColliders)
         {
             childrens.AddRange(obj.transform.GetComponentsInChildren<MeshRenderer>());
         }
+
+        // Remove any existing colliders (MeshCollider or SphereCollider) from children
         foreach (var child in childrens)
         {
-            if(child.GetComponent<MeshCollider>() != null)
+            if (child.GetComponent<MeshCollider>() != null)
                 Destroy(child.GetComponent<MeshCollider>());
-            var meshCollider = child.gameObject.AddComponent<MeshCollider>();
-            meshCollider.convex = true;
-            meshCollider.isTrigger = false;
-            // enable all mesh collider optimizations
-            meshCollider.cookingOptions = MeshColliderCookingOptions.EnableMeshCleaning |
-                                          MeshColliderCookingOptions.WeldColocatedVertices |
-                                          MeshColliderCookingOptions.UseFastMidphase |
-                                          MeshColliderCookingOptions.CookForFasterSimulation |
-                                          MeshColliderCookingOptions.EnableMeshCleaning;
-            meshCollider.enabled = false;
-            meshCollider.enabled = true;
-            InGameLogger.Instance.Log($"Added MeshCollider to {child.gameObject.name} with {meshCollider.sharedMesh.vertexCount} vertices");
+            if (child.GetComponent<SphereCollider>() != null)
+                Destroy(child.GetComponent<SphereCollider>());
         }
-        
+
+        yield return new WaitForEndOfFrame();
+
+        // Calculate the average bounds size across all mesh renderers
+        Bounds combinedBounds = new Bounds(transform.position, Vector3.zero);
+        foreach (var child in childrens)
+        {
+            combinedBounds.Encapsulate(child.bounds);
+        }
+
+        // Use the average of the combined extents as the sphere radius
+        Vector3 extents = combinedBounds.extents;
+        float averageRadius = (extents.x + extents.y + extents.z) / 3f;
+
+
+        yield return new WaitForEndOfFrame();
+            
+        foreach (var obj in objectsToAddColliders)
+        {   // remove all the current sphere collider
+            foreach (var col in obj.GetComponents<SphereCollider>())
+            {
+                Destroy(col);
+            }
+            // Create a single SphereCollider on this gameObject
+            var sphereCollider = obj.AddComponent<SphereCollider>();
+            sphereCollider.radius = averageRadius;
+            sphereCollider.center = transform.InverseTransformPoint(combinedBounds.center);
+            sphereCollider.providesContacts = true;
+            sphereCollider.isTrigger = false;
+            sphereCollider.excludeLayers = surfaceMask; // Ensure it doesn't collide with the surface
+            // Set the gameObject layer so it only collides with the bey layer
+            obj.tag = "Bey";
+            InGameLogger.Instance.Log($"Added SphereCollider with radius {averageRadius:F3} (combined bounds: {combinedBounds.size})");
+        }
+
+
         // Force physics engine to recognize newly created colliders immediately
         // This prevents missed collisions in builds where timing differs from the editor
         Physics.SyncTransforms();
-        
-        // Update material properties after initialization
-        UpdateMaterialProperties();
     }
+
     public void OnMove(InputAction.CallbackContext context)
     {
         if (CurrentState != BeyState.Spinning || isAI) return;
@@ -403,6 +437,7 @@ public class BeyMovement : MonoBehaviour
         // Apply movement based on current direction
         ApplyMovement();
         UpdateDashEffectDirection();
+        UpdateDirectionIndicator();
         // Surface alignment (sample below the bey and orient to the surface normal)
         Vector3 rayStart = transform.position + Vector3.up * alignRayOffset;
         if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, surfaceRayDistance, surfaceMask))
@@ -445,8 +480,22 @@ public class BeyMovement : MonoBehaviour
         if (Mathf.Abs(moveInput.x) > inputDeadzone || Mathf.Abs(moveInput.y) > inputDeadzone)
         {
             Vector3 targetDirection = new Vector3(moveInput.x, 0f, moveInput.y).normalized;
-            float effectiveLerpSpeed = directionLerpSpeed * turnSpeedModifier * (lowShield ? 0.2f : 1f);
-            currentMoveDirection = Vector3.Lerp(currentMoveDirection, targetDirection, effectiveLerpSpeed * Time.fixedDeltaTime).normalized;
+            
+            // Calculate dot product to detect sharp direction changes
+            float directionDot = Vector3.Dot(currentMoveDirection, targetDirection);
+            
+            // Use faster lerping for sharp turns (when directions are more opposite)
+            float baseLerpSpeed = directionLerpSpeed;
+            if (directionDot < 0.3f) // Sharp turn detected
+            {
+                baseLerpSpeed *= 1.25f; // Double the lerp speed for sharp turns
+            }
+            
+            // Reduced penalty for low shield to make movement more responsive
+            float effectiveLerpSpeed = baseLerpSpeed * turnSpeedModifier * (lowShield ? 0.2f : 1f);
+            
+            // Use Slerp for smoother directional transitions
+            currentMoveDirection = Vector3.Slerp(currentMoveDirection, targetDirection, effectiveLerpSpeed * Time.fixedDeltaTime).normalized;
         }
         
         // Calculate target velocity based on current direction
@@ -483,6 +532,12 @@ public class BeyMovement : MonoBehaviour
     {
         if (dashEffect == null) return;
         dashEffect.transform.rotation = Quaternion.LookRotation(-currentMoveDirection, transform.up);
+    }
+
+    private void UpdateDirectionIndicator()
+    {
+        if (directionIndicator == null) return;
+        directionIndicator.rotation = Quaternion.LookRotation(currentMoveDirection, transform.up);
     }
     
     private void UpdateBufferSystem()
@@ -535,6 +590,7 @@ public class BeyMovement : MonoBehaviour
     {
         // if collided with a bey, apply explosion-style repulsion
         if (((1 << collision.gameObject.layer) & beyLayer) != 0)
+        // if(collision.gameObject.CompareTag("Bey"))
         {
             BeyMovement otherBey = collision.gameObject.GetComponent<BeyMovement>();
             Vector3 contactPoint = collision.contacts != null && collision.contacts.Length > 0 ? collision.contacts[0].point : transform.position;
@@ -546,11 +602,6 @@ public class BeyMovement : MonoBehaviour
                     SquishSquashPresets.Elastic(visualTransform, 0.1f);
                 });
             });
-            // inform the other bey about the hit so it can update its internal state
-            //otherBey.ReceiveImpact(currentSpin * spinTransferRatio, epicenter);
-            //ReceiveImpact(otherBey.currentSpin * spinTransferRatio * 0.5f, epicenter);
-            //Debug.Log($"{beyName} hit {otherBey.beyName}");
-            //SoundManager.PlaySound(SoundType.BeyHit);
             return;
         }
     }
@@ -767,8 +818,7 @@ public class BeyMovement : MonoBehaviour
             return;
         }
         // Regenerate shield based on resistance
-        float regenAmount = resistance * shieldRegenRate * Time.deltaTime;
-        shieldBar = Mathf.Min(shieldBar + regenAmount, maxShieldBar);
+        shieldBar = Mathf.Min(shieldBar + (shieldRegenRate * Time.deltaTime), maxShieldBar);
         if(shieldBar >= maxShieldBar)
         {
             lowShield = false;

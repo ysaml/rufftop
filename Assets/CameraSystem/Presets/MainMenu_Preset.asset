@@ -13,11 +13,40 @@ MonoBehaviour:
   m_Name: MainMenu_Preset
   m_EditorClassIdentifier: 
   positionOffset: {x: 0, y: 0, z: 0}
-  fixedPosition: {x: 0, y: -28, z: 46}
+  fixedPosition: {x: 0, y: -69.5, z: 126}
   useFixedPosition: 1
   fixedRotation: {x: 200, y: 0, z: 0}
   lookAtTargets: 0
   smoothTime: 0.3
+  useSmoothTimeCurve: 0
+  smoothTimeStart: 0.8
+  smoothTimeEnd: 0.1
+  smoothTimeCurveDuration: 1.5
+  smoothTimeCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  smoothTimeCurveDistanceThreshold: 5
   rotationSpeed: 5
   usePrediction: 0
   predictionTime: 0.5

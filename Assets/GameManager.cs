@@ -252,7 +252,7 @@ public class GameManager : MonoBehaviour
         }
         
         isChecking = true;
-        ReadyAIPlayers(playerSpawnManager.GetAllAIPlayerSelectUIs());
+        // ReadyAIPlayers(playerSpawnManager.GetAllAIPlayerSelectUIs());
         
         List<PlayerSelectUI> activePlayers = playerSpawnManager.GetAllActivePlayerSelectUIs();
         if (activePlayers == null || activePlayers.Count == 0)
@@ -283,7 +283,7 @@ public class GameManager : MonoBehaviour
             // Check if any player canceled
             if (!AreAllPlayersReady(activePlayers))
             {
-                CancelCountdown(activePlayers);
+                CancelCountdown();
                 yield break;
             }
             
@@ -324,22 +324,14 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
-    private void CancelCountdown(List<PlayerSelectUI> playerSelectUIs)
+    private void CancelCountdown()
     {
         SoundManager.PlaySound(SoundType.GameCancel, null, 0.7f);
         ToastManager.ShowToast("Countdown canceled", ToastType.Error, 3f, ToastPosition.TopLeft);
-        
-        if (playerSelectUIs != null)
-        {
-            foreach (var ui in playerSelectUIs)
-            {
-                if (ui != null) ui.ResetDone();
-            }
-        }
-        
+        if (checkingCoroutine != null) StopCoroutine(checkingCoroutine);
         isChecking = false;
-        if (countDownImage != null) countDownImage.gameObject.SetActive(false);
-        if (playerSpawnManager != null) playerSpawnManager.EnableJoining();
+        countDownImage.gameObject.SetActive(false);
+        playerSpawnManager.EnableJoining();
     }
 
     public IEnumerator StartGame()
@@ -384,7 +376,10 @@ public class GameManager : MonoBehaviour
         {
             OnCountdownComplete();
         }
-        
+        foreach(var ui in activePlayers)
+        {
+            if (ui != null) ui.StartGame();
+        }
         gameStartCoroutine = null;
     }
 
@@ -399,6 +394,7 @@ public class GameManager : MonoBehaviour
     {
         // Stop all game coroutines and reset state
         StopAllGameCoroutines();
+        countDownImage.gameObject.SetActive(false);
         hasWinner = false;
         isChecking = false;
         

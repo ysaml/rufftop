@@ -238,7 +238,7 @@ public class InGameLogger : MonoBehaviour
             if (fadeOldEntries && total > 1)
             {
                 float t = (float)index / (total - 1);
-                byte alpha = (byte)Mathf.Lerp(80, 255, t);
+                byte alpha = (byte)Mathf.Lerp(20, 255, t);
                 alphaHex = alpha.ToString("X2");
             }
 

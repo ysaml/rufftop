@@ -5,11 +5,20 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+public enum IconStatus
+{
+    Cooldown,
+    Dash,
+    Shield,
+    BrokenShield
+}
+
 public class AbilityUI : MonoBehaviour
 {
     [SerializeField] Sprite CooldownSprite;
     [SerializeField] Sprite DashSprite;
     [SerializeField] Sprite ShieldSprite;
+    [SerializeField] Sprite BrokenShieldSprite;
     [SerializeField] Gradient shieldBarGradient;
     [SerializeField] float shieldBreakShakeDuration = 0.3f;
     [SerializeField] float shieldBreakShakeMagnitude = 10f;
@@ -38,6 +47,7 @@ public class AbilityUI : MonoBehaviour
         public TextMeshProUGUI heightText;
         public Image dashCooldownImage;
         public Image shieldCooldownImage;
+        public Image statusIcon;
         public Slider shieldBarSlider;
         
     }
@@ -293,5 +303,54 @@ public class AbilityUI : MonoBehaviour
         }
 
         shieldBarRect.localPosition = originalPos;
+    }
+
+    public void FlashIcon(string playerName, IconStatus statusName)
+    {
+        foreach (var ability in abilityIndicators)
+        {
+            if (playerName == ability.playerName)
+            {
+                Sprite iconSprite = GetIconSprite(statusName);
+                if (iconSprite != null)
+                {
+                    ability.statusIcon.sprite = iconSprite;
+                    StartCoroutine(FlashIconCoroutine(ability));
+                }
+            }
+        }
+    }
+
+    private Sprite GetIconSprite(IconStatus statusName)
+    {
+        return statusName switch
+        {
+            IconStatus.Cooldown => CooldownSprite,
+            IconStatus.Dash => DashSprite,
+            IconStatus.Shield => ShieldSprite,
+            IconStatus.BrokenShield => BrokenShieldSprite,
+            _ => null
+        };
+    }
+
+    private IEnumerator FlashIconCoroutine(AbilityIndicator abilityIndicator)
+    {
+        Color originalColor = abilityIndicator.statusIcon.color;
+        float flashDuration = 0.5f;
+        float elapsedTime = 0f;
+
+        // Flash the icon
+        while (elapsedTime < flashDuration)
+        {
+            elapsedTime += Time.deltaTime;
+            float alpha = Mathf.PingPong(elapsedTime * 4f, 1f); // Flash 4 times over duration
+            Color flashColor = originalColor;
+            flashColor.a = alpha;
+            abilityIndicator.statusIcon.color = flashColor;
+            yield return null;
+        }
+
+        // Restore original color
+        abilityIndicator.statusIcon.color = originalColor;
     }
 }

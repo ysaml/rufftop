@@ -312,14 +312,13 @@ public class ImpactManager : MonoBehaviour
         ApplyEffects(bey1.transform, intensity, maxForce, hitInfo1.wasCritical || hitInfo2.wasCritical);
 
         // Record event
-        RecordImpactEvent(position, maxForce, intensity, hitInfo1.wasCritical || hitInfo2.wasCritical, 
-                          hitInfo1.wasGlancing || hitInfo2.wasGlancing);
+        // RecordImpactEvent(position, maxForce, intensity, hitInfo1.wasCritical || hitInfo2.wasCritical, 
+        //                   hitInfo1.wasGlancing || hitInfo2.wasGlancing);
 
         if (logImpactDetails)
         {
             LogImpactDetails(position, force1ToBey2, force2ToBey1, intensity, hitInfo1, hitInfo2);
         }
-
         StartCoroutine(ImpactCooldown());
     }
 

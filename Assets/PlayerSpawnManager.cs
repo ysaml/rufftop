@@ -290,6 +290,15 @@ public class PlayerSpawnManager : MonoBehaviour
         return allUIs;
     }
 
+    public PlayerSelectUI GetOnePlayerSelectUI(int index)
+    {
+        if (index >= 0 && index < playerSelectUIs.Count)
+        {
+            return playerSelectUIs[index];
+        }
+        return null;
+    }
+
     public List<PlayerSelectUI> GetAllActivePlayerSelectUIs()
     {
         List<PlayerSelectUI> allActiveUIs = new();

@@ -60,7 +60,7 @@ public class PlayerSelectController : MonoBehaviour
             playerBey.Dash();
         }else if(GameManager.Instance.CurrentState == GameManager.GameStates.PlayerSelect)
         {
-            playerInput.OnSelect();
+            playerInput.OnSelect(context);
         }
     }
 

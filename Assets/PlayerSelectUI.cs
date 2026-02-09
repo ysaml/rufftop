@@ -120,6 +120,11 @@ public class PlayerSelectUI : MonoBehaviour
     private float moveInputInterval = 0.8f; // Time between each movement when held
     private float moveInputTimer = 0f;
     
+    // Select input holding with interval
+    private bool isSelectHeld = false;
+    private float selectInputInterval = 0.8f; // Time between each selection when held
+    private float selectInputTimer = 0f;
+    
     private Dictionary<int, int> selectedColsPerRow = new Dictionary<int, int>();
     private Dictionary<SelectionOption.OptionType, int> optionTypeToIndex = new Dictionary<SelectionOption.OptionType, int>();
     
@@ -185,6 +190,17 @@ public class PlayerSelectUI : MonoBehaviour
             {
                 MoveCursor(heldMoveInput);
                 moveInputTimer = moveInputInterval;
+            }
+        }
+        
+        // Handle held select input with interval
+        if (isSelectHeld && !isInGame && !isReady)
+        {
+            selectInputTimer -= Time.deltaTime;
+            if (selectInputTimer <= 0f)
+            {
+                PerformSelect();
+                selectInputTimer = selectInputInterval;
             }
         }
     }
@@ -273,12 +289,10 @@ public class PlayerSelectUI : MonoBehaviour
         {
             sb.AppendLine($"winner! {targetPoints-1}+(1) points");
             headlineController.ShowWinner(sb.ToString());
-            headlineController.StartInfiniteCycle();
         } else
         {
             sb.AppendLine($"{targetPoints} points");
-            headlineController.ShowTextInfiniteCycle(sb.ToString(), HeadlineController.TextEffect.None);
-            headlineController.StartInfiniteCycle();
+            headlineController.ShowCycling(sb.ToString());
         }
         if (targetPoints == displayedPoints) return;
     }
@@ -809,7 +823,7 @@ public class PlayerSelectUI : MonoBehaviour
         if(totalCost > mainBey.getCoins)
         {
             totalCostText.color = Color.red;
-            headlineController.ShowAlert("not enough coins!", 2f );
+            headlineController.Show("not enough coins!", Color.red, 1f, HeadlineController.TextEffect.Shake, HeadlineController.BgEffect.Flash);
         }
         else
         {
@@ -1005,11 +1019,28 @@ public class PlayerSelectUI : MonoBehaviour
         readyIndicator.SetActive(ready);
     }
 
-    public void OnSelect()
+    public void OnSelect(InputAction.CallbackContext context)
+    {
+        if (context.performed)
+        {
+            // Initial input - process immediately and start holding timer
+            PerformSelect();
+            isSelectHeld = true;
+            selectInputTimer = selectInputInterval;
+        }
+        else if (context.canceled)
+        {
+            // Input released - stop holding
+            isSelectHeld = false;
+            selectInputTimer = 0f;
+        }
+    }
+
+    private void PerformSelect()
     {
         if (isInGame || isReady) return;
         if (GameManager.Instance.CurrentState != GameManager.GameStates.PlayerSelect) return;
-        
+
         // Prevent manual selection during AI operation
         if (isAISelecting) return;
 
@@ -1066,7 +1097,7 @@ public class PlayerSelectUI : MonoBehaviour
 
     private void SelectingDone()
     {
-        headlineController.ShowTextInfiniteCycle("ready!", HeadlineController.TextEffect.Rainbow);
+        headlineController.ShowCycling("ready!", Color.white, 1f, HeadlineController.TextEffect.Rainbow, HeadlineController.BgEffect.None);
         isReady = true;
         readyIndicator.SetActive(true);
         gameTipText.text = Register.GetRandomTip();
@@ -1703,7 +1734,7 @@ public class PlayerSelectUI : MonoBehaviour
         string[] rareAffixes = { "X", "MK", "Prime" };
     string GenerateRandomBeyName()
     {
-        const int maxLen = 25;
+        const int maxLen = 22;
         var nameBuilder = new StringBuilder(maxLen);
 
         string Titleize(string s)

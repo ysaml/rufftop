@@ -1,6 +1,8 @@
 -create arena system
 --allow players to select an arena
 --design arenas
+-arena maker??
+-rng map???
 
 -implement settings
 --volume - done
@@ -8,4 +10,5 @@
 --reference nuclear throne
 
 all players control the main menu system
+----sound design
 

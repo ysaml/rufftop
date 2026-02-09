@@ -284,6 +284,8 @@ public class AbilityUI : MonoBehaviour
             if (beyMovement.name == ability.playerName)
             {
                 StartCoroutine(ShieldBreakShake(ability));
+                FlashShieldBreak(beyMovement);
+                break;
             }
         }
     }
@@ -305,18 +307,19 @@ public class AbilityUI : MonoBehaviour
         shieldBarRect.localPosition = originalPos;
     }
 
-    public void FlashIcon(string playerName, IconStatus statusName)
+    public void FlashShieldBreak(BeyMovement bey)
     {
         foreach (var ability in abilityIndicators)
         {
-            if (playerName == ability.playerName)
+            if (bey.name == ability.playerName)
             {
-                Sprite iconSprite = GetIconSprite(statusName);
+                Sprite iconSprite = GetIconSprite(IconStatus.BrokenShield);
                 if (iconSprite != null)
                 {
                     ability.statusIcon.sprite = iconSprite;
                     StartCoroutine(FlashIconCoroutine(ability));
                 }
+                break;
             }
         }
     }
@@ -333,17 +336,19 @@ public class AbilityUI : MonoBehaviour
         };
     }
 
+    float flashDuration = 1.8f;
+    float elapsedTime = 0f;
+    Color originalColor = Color.azure;
+    float alpha = 0f;
     private IEnumerator FlashIconCoroutine(AbilityIndicator abilityIndicator)
     {
-        Color originalColor = abilityIndicator.statusIcon.color;
-        float flashDuration = 0.5f;
-        float elapsedTime = 0f;
-
+        originalColor = abilityIndicator.statusIcon.color;
+        elapsedTime = 0f;
         // Flash the icon
         while (elapsedTime < flashDuration)
         {
             elapsedTime += Time.deltaTime;
-            float alpha = Mathf.PingPong(elapsedTime * 4f, 1f); // Flash 4 times over duration
+            alpha = Mathf.PingPong(elapsedTime * 4f, 1f); // Flash 4 times over duration
             Color flashColor = originalColor;
             flashColor.a = alpha;
             abilityIndicator.statusIcon.color = flashColor;

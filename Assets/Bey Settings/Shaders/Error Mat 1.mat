@@ -122,8 +122,8 @@ Material:
     - _Metallic: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005
-    - _QueueControl: 0
-    - _QueueOffset: 0
+    - _QueueControl: 1
+    - _QueueOffset: -11
     - _ReceiveShadows: 1
     - _Smoothness: 0.5
     - _SmoothnessTextureChannel: 0
@@ -136,9 +136,9 @@ Material:
     m_Colors:
     - Color_771DF8E6: {r: 0.55060154, g: 0.9921569, b: 0.46666664, a: 1}
     - Color_D147CCF3: {r: 1, g: 0, b: 0, a: 1}
-    - Color_F7C9516: {r: 1, g: 0, b: 0.68699026, a: 1}
+    - Color_F7C9516: {r: 1, g: 0, b: 0.68699026, a: 0}
     - Vector2_92684723: {r: 0.1, g: 0.1, b: 0, a: 0}
-    - Vector2_9F5EB0AF: {r: 2, g: 3, b: 0, a: 0}
+    - Vector2_9F5EB0AF: {r: 2, g: 7.46, b: 0, a: 0}
     - Vector2_AD1B1D3A: {r: 2, g: 0.5, b: 0, a: 0}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}

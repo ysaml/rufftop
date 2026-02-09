@@ -18,4 +18,5 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 71a816cb02212ae41862a5d08f481bcb, type: 2}
   - {fileID: 11400000, guid: d5b08152419f0e84684179afd0d77f05, type: 2}
   - {fileID: 11400000, guid: 6a553d956cc413946a04d9317562591b, type: 2}
+  - {fileID: 11400000, guid: dc5599b115c3da74db359325fa100304, type: 2}
   defaultMaterial: {fileID: 11400000, guid: 533bcbc4e27bc7e42b96e243794d5e8a, type: 2}

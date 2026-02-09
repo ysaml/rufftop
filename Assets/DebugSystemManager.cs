@@ -174,6 +174,7 @@ public class DebugSystemManager : MonoBehaviour
                     player.Initialize();
                     player.InitializeBuild(true); // Fast build 
                     player.GetMainBey().StartSpinGradual(3f);
+                    player.transform.SetPositionAndRotation(Vector3.up * 0.5f, Quaternion.identity);
                 }
                 SoundManager.PlaySound(SoundType.GameStart, null, 1.2f);
                 AdvancedCameraController.Instance.StartFollow();

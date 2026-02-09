@@ -5,733 +5,367 @@ using System.Collections;
 using System.Collections.Generic;
 using System;
 
+/// <summary>
+/// Controls headline text display in the main menu UI.
+/// Handles fade in/out, text effects, background effects, alerts, and cycling.
+/// Safe to enable/disable — all coroutines are cleaned up in OnDisable.
+/// </summary>
 public class HeadlineController : MonoBehaviour
 {
     #region Enums
-    [System.Serializable]
-    public enum TextEffect
-    {
-        None,
-        Shake,
-        BobUpDown,
-        Pulse,
-        Rainbow
-    }
-
-    [System.Serializable]
-    public enum BackgroundEffect
-    {
-        None,
-        Shake,
-        Flash,
-        ColorPulse
-    }
-
-    [System.Serializable]
-    public enum DisplayStyle
-    {
-        Single,        // Show entire text at once
-        Sequential,    // Show text parts sequentially
-        Typewriter     // Typewriter effect
-    }
+    public enum TextEffect   { None, Shake, BobUpDown, Pulse, Rainbow }
+    public enum BgEffect     { None, Shake, Flash, ColorPulse }
+    public enum DisplayStyle { Single, Sequential, Typewriter }
     #endregion
 
     #region Serialized Fields
-    [Header("Text Components")]
+    [Header("References")]
     [SerializeField] private TextMeshProUGUI headlineText;
     [SerializeField] private CanvasGroup canvasGroup;
     [SerializeField] private Image backgroundImage;
-    
-    [Header("Display Settings")]
-    [SerializeField] private DisplayStyle displayStyle = DisplayStyle.Sequential;
-    [SerializeField] private int maxCharactersPerLine = 50;
+
+    [Header("Timing")]
+    [SerializeField] private float fadeInDuration  = 0.5f;
     [SerializeField] private float displayDuration = 2f;
-    [SerializeField] private float fadeInDuration = 0.5f;
-    [SerializeField] private float fadeOutDuration = 0.5f;
-    [SerializeField] private float sequentialDelay = 0.3f;
-    
+    [SerializeField] private float fadeOutDuration  = 0.5f;
+    [SerializeField] private float sequentialDelay  = 0.3f;
+
+    [Header("Display")]
+    [SerializeField] private DisplayStyle displayStyle = DisplayStyle.Sequential;
+    [SerializeField] private int maxCharsPerLine = 50;
+
     [Header("Text Effects")]
     [SerializeField] private TextEffect textEffect = TextEffect.None;
-    [SerializeField] private float textEffectIntensity = 1f;
-    [SerializeField] private float textEffectSpeed = 2f;
-    
+    [SerializeField] private float textFxIntensity = 1f;
+    [SerializeField] private float textFxSpeed = 2f;
+
     [Header("Background Effects")]
-    [SerializeField] private BackgroundEffect backgroundEffect = BackgroundEffect.None;
-    [SerializeField] private float backgroundEffectIntensity = 1f;
-    [SerializeField] private Color[] backgroundFlashColors = { Color.white, Color.yellow, Color.cyan };
-    
-    [Header("Winner Display Settings")]
-    [SerializeField] private Color winnerTextColor = Color.gold;
-    [SerializeField] private Color tipTextColor = Color.white;
-    [SerializeField] private float winnerScaleMultiplier = 1.2f;
-    
-    [Header("Cycling Options")]
-    [SerializeField] private bool enableInfiniteCycle = false;
+    [SerializeField] private BgEffect bgEffect = BgEffect.None;
+    [SerializeField] private float bgFxIntensity = 1f;
+    [SerializeField] private Color[] bgFlashColors = { Color.white, Color.yellow, Color.cyan };
+
+    [Header("Winner")]
+    [SerializeField] private Color winnerColor = new Color(1f, 0.84f, 0f); // gold
+    [SerializeField] private float winnerScale = 1.2f;
+
+    [Header("Cycling")]
+    [SerializeField] private bool cycleContinuously;
     [SerializeField] private float cycleRestDuration = 1f;
-    
-    [Header("Alert System")]
+
+    [Header("Alerts")]
     [SerializeField] private bool alertsCanInterrupt = true;
-    [SerializeField] private Color alertTextColor = Color.red;
-    [SerializeField] private float alertScaleMultiplier = 1.3f;
-    [SerializeField] private TextEffect defaultAlertTextEffect = TextEffect.Shake;
-    [SerializeField] private BackgroundEffect defaultAlertBackgroundEffect = BackgroundEffect.Flash;
-    
-    [Header("Audio (Optional)")]
-    [SerializeField] private AudioSource audioSource;
-    [SerializeField] private AudioClip winnerSound;
-    [SerializeField] private AudioClip tipSound;
-    [SerializeField] private AudioClip typewriterSound;
+    [SerializeField] private Color alertColor = Color.red;
+    [SerializeField] private float alertScale = 1.3f;
+    [SerializeField] private TextEffect alertTextFx = TextEffect.Shake;
+    [SerializeField] private BgEffect alertBgFx = BgEffect.Flash;
     #endregion
 
-    #region Private Fields
-    private Vector3 originalTextPosition;
-    private Vector3 originalBackgroundPosition;
-    private Vector3 originalTextScale;
-    private Color originalBackgroundColor;
-    private Color originalTextColor;
-    
-    private Coroutine displayCoroutine;
-    private Coroutine textEffectCoroutine;
-    private Coroutine backgroundEffectCoroutine;
-    
-    private bool isDisplaying = false;
-    private bool isInfiniteCycling = false;
-    private bool isShowingAlert = false;
-    private List<string> currentTextSequence = new List<string>();
-    private int currentSequenceIndex = 0;
-    
-    // Main cycle state storage for resuming after alerts
-    private List<string> storedMainSequence = new List<string>();
-    private int storedSequenceIndex = 0;
-    private TextEffect storedTextEffect;
-    private BackgroundEffect storedBackgroundEffect;
-    private Color storedTextColor;
-    private float storedScaleMultiplier;
-    private bool wasInfiniteCycling = false;
-    
-    // Effect tracking
-    private float shakeTimer = 0f;
-    private float bobTimer = 0f;
-    private float pulseTimer = 0f;
-    private float rainbowTimer = 0f;
-    private float backgroundEffectTimer = 0f;
+    #region Runtime State
+    // Cached originals
+    private Vector3 origTextPos;
+    private Vector3 origTextScale;
+    private Color   origTextColor;
+    private Vector3 origBgPos;
+    private Color   origBgColor;
+    private bool    initialized;
+
+    // Coroutine handles
+    private Coroutine displayRoutine;
+    private Coroutine textFxRoutine;
+    private Coroutine bgFxRoutine;
+
+    // State flags
+    private bool isDisplaying;
+    private bool isCycling;
+    private bool isAlert;
+
+    // Current display data
+    private List<string> textParts = new();
+    private int partIndex;
+
+    // Stored state for alert interruption
+    private DisplayState storedState;
+
+    // Effect timer (single shared timer, driven in Update)
+    private float fxTime;
+    #endregion
+
+    #region Stored State Helper
+    private struct DisplayState
+    {
+        public bool valid;
+        public List<string> parts;
+        public int index;
+        public TextEffect textFx;
+        public BgEffect bgFx;
+        public Color textColor;
+        public float scale;
+        public bool wasCycling;
+    }
     #endregion
 
     #region Properties
     public bool IsDisplaying => isDisplaying;
-    public bool IsInfiniteCycling => isInfiniteCycling;
-    public bool IsShowingAlert => isShowingAlert;
-    public float TotalDisplayTime => 
-        (fadeInDuration + displayDuration + fadeOutDuration) * 
-        (displayStyle == DisplayStyle.Sequential ? currentTextSequence.Count : 1);
+    public bool IsCycling    => isCycling;
+    public bool IsAlert      => isAlert;
     #endregion
 
     #region Unity Lifecycle
-    void Start()
+    private void Start()
     {
-        Initialize();
+        CacheOriginals();
     }
 
-    void Update()
+    private void OnEnable()
     {
-        UpdateEffects();
+        // Re-cache in case values changed while disabled
+        if (initialized) return;
+        CacheOriginals();
     }
 
-    void OnDestroy()
+    private void OnDisable()
     {
-        StopAllEffects();
+        // Kill everything — this object lives on a main menu panel that gets toggled
+        StopAllCoroutines();
+        ResetVisuals();
+        isDisplaying = false;
+        isCycling = false;
+        isAlert = false;
+        storedState.valid = false;
+    }
+
+    private void Update()
+    {
+        if (isDisplaying)
+            fxTime += Time.deltaTime * textFxSpeed;
     }
     #endregion
 
     #region Initialization
-    private void Initialize()
+    private void CacheOriginals()
     {
-        // Store original values
         if (headlineText != null)
         {
-            originalTextPosition = headlineText.transform.localPosition;
-            originalTextScale = headlineText.transform.localScale;
-            originalTextColor = headlineText.color;
+            origTextPos   = headlineText.transform.localPosition;
+            origTextScale = headlineText.transform.localScale;
+            origTextColor = headlineText.color;
         }
-
         if (backgroundImage != null)
         {
-            originalBackgroundPosition = backgroundImage.transform.localPosition;
-            originalBackgroundColor = backgroundImage.color;
+            origBgPos   = backgroundImage.transform.localPosition;
+            origBgColor = backgroundImage.color;
         }
-
         if (canvasGroup != null)
-        {
             canvasGroup.alpha = 0f;
-        }
 
-        // Validate components
-        if (headlineText == null)
-        {
-            Debug.LogWarning("HeadlineController: headlineText is not assigned!");
-        }
-
-        if (canvasGroup == null)
-        {
-            Debug.LogWarning("HeadlineController: canvasGroup is not assigned!");
-        }
+        initialized = true;
     }
     #endregion
 
-    #region Public API
-    /// <summary>
-    /// Display a winner announcement with special effects
-    /// </summary>
-    public void ShowWinner(string winnerName, Action onComplete = null)
+    #region Public API — Show Text
+
+    /// <summary> Show a winner announcement with punch effects. </summary>
+    public void ShowWinner(string name, Action onComplete = null)
     {
-        string winnerText = $"{winnerName}";
-        ShowText(winnerText, TextEffect.Pulse, BackgroundEffect.Flash, winnerTextColor, winnerScaleMultiplier, onComplete);
-        
-        PlaySound(winnerSound);
+        Show(name, winnerColor, winnerScale, TextEffect.Pulse, BgEffect.Flash, onComplete);
     }
 
-    /// <summary>
-    /// Display a general tip or information
-    /// </summary>
-    public void ShowTip(string tipText, Action onComplete = null)
+    /// <summary> Show text with full control over appearance. </summary>
+    public void Show(string text, Color? color = null, float scale = 1f,
+                     TextEffect tFx = TextEffect.None, BgEffect bFx = BgEffect.None,
+                     Action onComplete = null)
     {
-        ShowText(tipText, TextEffect.BobUpDown, BackgroundEffect.None, tipTextColor, 1f, onComplete);
-        
-        PlaySound(tipSound);
+        if (string.IsNullOrEmpty(text)) { onComplete?.Invoke(); return; }
+
+        Kill();
+        cycleContinuously = false;
+        PrepareDisplay(text, color, scale, tFx, bFx);
+        displayRoutine = StartCoroutine(RunDisplay(onComplete));
     }
 
-    /// <summary>
-    /// Display custom text with specified effects
-    /// </summary>
-    public void ShowText(string text, TextEffect textFx = TextEffect.None, 
-                        BackgroundEffect bgFx = BackgroundEffect.None, 
-                        Color? textColor = null, float scaleMultiplier = 1f, 
-                        Action onComplete = null)
+    /// <summary> Show text with typewriter reveal. </summary>
+    public void ShowTypewriter(string text, float charsPerSec = 20f, Action onComplete = null)
     {
-        if (string.IsNullOrEmpty(text))
-        {
-            Debug.LogWarning("HeadlineController: Attempted to show empty text");
-            onComplete?.Invoke();
-            return;
-        }
+        if (string.IsNullOrEmpty(text)) { onComplete?.Invoke(); return; }
 
-        // Stop any ongoing display
-        StopDisplay();
-
-        // Setup for display
-        textEffect = textFx;
-        backgroundEffect = bgFx;
-        
-        if (textColor.HasValue && headlineText != null)
-        {
-            headlineText.color = textColor.Value;
-        }
-
-        if (headlineText != null)
-        {
-            headlineText.transform.localScale = originalTextScale * scaleMultiplier;
-        }
-
-        // Process text and start display
-        currentTextSequence = ProcessText(text);
-        displayCoroutine = StartCoroutine(DisplaySequence(onComplete));
+        Kill();
+        PrepareDisplay(text, null, 1f, textEffect, bgEffect);
+        displayRoutine = StartCoroutine(RunTypewriter(text, charsPerSec, onComplete));
     }
 
-    /// <summary>
-    /// Show text with typewriter effect
-    /// </summary>
-    public void ShowTextTypewriter(string text, float charactersPerSecond = 20f, Action onComplete = null)
+    /// <summary> Show text that cycles forever until stopped. </summary>
+    public void ShowCycling(string text, Color? color = null, float scale = 1f,
+                            TextEffect tFx = TextEffect.None, BgEffect bFx = BgEffect.None)
     {
-        if (string.IsNullOrEmpty(text)) 
-        {
-            onComplete?.Invoke();
-            return;
-        }
+        cycleContinuously = true;
+        Show(text, color, scale, tFx, bFx);
+    }
+    #endregion
 
-        StopDisplay();
-        displayCoroutine = StartCoroutine(TypewriterEffect(text, charactersPerSecond, onComplete));
+    #region Public API — Alerts
+
+    /// <summary> Show alert with default alert styling. </summary>
+    public void Alert(string text, float duration = 3f, Action onComplete = null)
+    {
+        Alert(text, alertColor, alertScale, alertTextFx, alertBgFx, duration, onComplete);
     }
 
-    /// <summary>
-    /// Immediately hide the current display
-    /// </summary>
+    /// <summary> Show alert with custom styling. Interrupts current display and resumes after. </summary>
+    public void Alert(string text, Color color, float scale, TextEffect tFx, BgEffect bFx,
+                      float duration = 3f, Action onComplete = null)
+    {
+        if (string.IsNullOrEmpty(text) || !alertsCanInterrupt) { onComplete?.Invoke(); return; }
+
+        // Store current state so we can resume
+        SaveState();
+        Kill();
+
+        isAlert = true;
+        PrepareDisplay(text, color, scale, tFx, bFx);
+        displayRoutine = StartCoroutine(RunAlert(duration, onComplete));
+    }
+    #endregion
+
+    #region Public API — Control
+
+    /// <summary> Immediately hide and reset everything. </summary>
     public void Hide()
     {
-        StopDisplay();
-        if (canvasGroup != null)
-        {
-            canvasGroup.alpha = 0f;
-        }
-        ResetToOriginal();
+        Kill();
+        if (canvasGroup != null) canvasGroup.alpha = 0f;
+        ResetVisuals();
     }
 
-    /// <summary>
-    /// Set display style for future text displays
-    /// </summary>
-    public void SetDisplayStyle(DisplayStyle style)
+    /// <summary> Stop cycling after current loop finishes. </summary>
+    public void StopCycling()
     {
-        displayStyle = style;
+        cycleContinuously = false;
+        isCycling = false;
     }
 
-    /// <summary>
-    /// Set timing parameters
-    /// </summary>
+    public void SetDisplayStyle(DisplayStyle style) => displayStyle = style;
+
     public void SetTiming(float fadeIn, float display, float fadeOut, float seqDelay = 0.3f)
     {
-        fadeInDuration = Mathf.Max(0.1f, fadeIn);
-        displayDuration = Mathf.Max(0.5f, display);
-        fadeOutDuration = Mathf.Max(0.1f, fadeOut);
+        fadeInDuration  = Mathf.Max(0.05f, fadeIn);
+        displayDuration = Mathf.Max(0.1f, display);
+        fadeOutDuration = Mathf.Max(0.05f, fadeOut);
         sequentialDelay = Mathf.Max(0f, seqDelay);
     }
 
-    /// <summary>
-    /// Check if controller is currently displaying text
-    /// </summary>
-    public bool IsBusy()
-    {
-        return isDisplaying;
-    }
-    
-    /// <summary>
-    /// Start infinite cycling of the current text sequence
-    /// </summary>
-    public void StartInfiniteCycle()
-    {
-        enableInfiniteCycle = true;
-        if (isDisplaying && !isInfiniteCycling)
-        {
-            // Restart current display with cycling enabled
-            var tempSequence = new List<string>(currentTextSequence);
-            StopDisplay();
-            currentTextSequence = tempSequence;
-            displayCoroutine = StartCoroutine(DisplaySequence(null));
-        }
-    }
-    
-    /// <summary>
-    /// Stop infinite cycling (current sequence will finish normally)
-    /// </summary>
-    public void StopInfiniteCycle()
-    {
-        enableInfiniteCycle = false;
-        isInfiniteCycling = false;
-    }
-    
-    /// <summary>
-    /// Show text with infinite cycling option
-    /// </summary>
-    public void ShowTextInfiniteCycle(string text, TextEffect textFx = TextEffect.None, 
-                                    BackgroundEffect bgFx = BackgroundEffect.None, 
-                                    Color? textColor = null, float scaleMultiplier = 1f)
-    {
-        enableInfiniteCycle = true;
-        ShowText(text, textFx, bgFx, textColor, scaleMultiplier, null);
-    }
-    
-    /// <summary>
-    /// Set the rest duration between cycles
-    /// </summary>
-    public void SetCycleRestDuration(float duration)
-    {
-        cycleRestDuration = Mathf.Max(0f, duration);
-    }
-    
-    /// <summary>
-    /// Show an alert that interrupts the current cycle and resumes afterward
-    /// </summary>
-    public void ShowAlert(string alertText, float alertDuration = 3f, Action onComplete = null)
-    {
-        ShowAlert(alertText, defaultAlertTextEffect, defaultAlertBackgroundEffect, 
-                 alertTextColor, alertScaleMultiplier, alertDuration, onComplete);
-    }
-    
-    /// <summary>
-    /// Show an alert with custom effects that interrupts the current cycle
-    /// </summary>
-    public void ShowAlert(string alertText, TextEffect textFx, BackgroundEffect bgFx, 
-                         Color? textColor = null, float scaleMultiplier = 1.3f, 
-                         float alertDuration = 3f, Action onComplete = null)
-    {
-        if (string.IsNullOrEmpty(alertText) || !alertsCanInterrupt)
-        {
-            onComplete?.Invoke();
-            return;
-        }
-        
-        // Store current state if we're interrupting a cycle
-        StoreCurrentCycleState();
-        
-        // Stop current display
-        StopDisplay();
-        
-        // Show alert
-        isShowingAlert = true;
-        textEffect = textFx;
-        backgroundEffect = bgFx;
-        
-        if (textColor.HasValue && headlineText != null)
-        {
-            headlineText.color = textColor.Value;
-        }
-        
-        if (headlineText != null)
-        {
-            headlineText.transform.localScale = originalTextScale * scaleMultiplier;
-        }
-        
-        // Process alert text and start display
-        currentTextSequence = ProcessText(alertText);
-        displayCoroutine = StartCoroutine(DisplayAlert(alertDuration, onComplete));
-    }
-    
-    /// <summary>
-    /// Enable or disable alert interruptions
-    /// </summary>
-    public void SetAlertInterruptEnabled(bool enabled)
-    {
-        alertsCanInterrupt = enabled;
-    }
-    
-    /// <summary>
-    /// Check if there's a stored main cycle that can be resumed
-    /// </summary>
-    public bool CanResumeMainCycle()
-    {
-        return storedMainSequence.Count > 0;
-    }
-    
-    /// <summary>
-    /// Manually resume the stored main cycle
-    /// </summary>
-    public void ResumeMainCycle()
-    {
-        if (CanResumeMainCycle() && !isDisplaying)
-        {
-            RestoreAndResumeMainCycle();
-        }
-    }
-    #endregion
-    
-    #region Alert System
-    private void StoreCurrentCycleState()
-    {
-        if (isDisplaying && !isShowingAlert)
-        {
-            // Store the current sequence and state
-            storedMainSequence = new List<string>(currentTextSequence);
-            storedSequenceIndex = currentSequenceIndex;
-            storedTextEffect = textEffect;
-            storedBackgroundEffect = backgroundEffect;
-            storedTextColor = headlineText != null ? headlineText.color : originalTextColor;
-            storedScaleMultiplier = headlineText != null ? 
-                headlineText.transform.localScale.x / originalTextScale.x : 1f;
-            wasInfiniteCycling = isInfiniteCycling;
-        }
-    }
-    
-    private void RestoreAndResumeMainCycle()
-    {
-        if (storedMainSequence.Count == 0) return;
-        
-        // Restore previous state
-        currentTextSequence = new List<string>(storedMainSequence);
-        currentSequenceIndex = storedSequenceIndex;
-        textEffect = storedTextEffect;
-        backgroundEffect = storedBackgroundEffect;
-        
-        if (headlineText != null)
-        {
-            headlineText.color = storedTextColor;
-            headlineText.transform.localScale = originalTextScale * storedScaleMultiplier;
-        }
-        
-        // Resume infinite cycling if it was active
-        enableInfiniteCycle = wasInfiniteCycling;
-        isInfiniteCycling = wasInfiniteCycling;
-        
-        // Clear stored state
-        ClearStoredCycleState();
-        
-        // Resume display
-        displayCoroutine = StartCoroutine(DisplaySequence(null));
-    }
-    
-    private void ClearStoredCycleState()
-    {
-        storedMainSequence.Clear();
-        storedSequenceIndex = 0;
-        wasInfiniteCycling = false;
-    }
-    
-    private IEnumerator DisplayAlert(float alertDuration, Action onComplete)
-    {
-        isDisplaying = true;
-        
-        // Start background effects
-        StartBackgroundEffect();
-        
-        // Display alert (single display mode for urgency)
-        string fullAlertText = string.Join(" ", currentTextSequence);
-        yield return StartCoroutine(DisplaySingleAlert(fullAlertText, alertDuration));
-        
-        StopAllEffects();
-        ResetToOriginal();
-        
-        isDisplaying = false;
-        isShowingAlert = false;
-        
-        onComplete?.Invoke();
-        
-        // Auto-resume main cycle if there was one stored
-        if (CanResumeMainCycle())
-        {
-            yield return new WaitForSeconds(0.2f); // Brief pause before resuming
-            RestoreAndResumeMainCycle();
-        }
-    }
-    
-    private IEnumerator DisplaySingleAlert(string alertText, float alertDuration)
-    {
-        if (headlineText != null)
-        {
-            headlineText.text = alertText;
-        }
-        
-        // Start text effects
-        StartTextEffect();
-        
-        // Fade in
-        yield return StartCoroutine(FadeCanvasGroup(0f, 1f, fadeInDuration));
-        
-        // Display for specified alert duration
-        yield return new WaitForSeconds(alertDuration);
-        
-        // Fade out
-        yield return StartCoroutine(FadeCanvasGroup(1f, 0f, fadeOutDuration));
-        
-        StopTextEffect();
-    }
-    #endregion
-
-    #region Text Processing
-    private List<string> ProcessText(string inputText)
-    {
-        List<string> result = new List<string>();
-
-        if (displayStyle == DisplayStyle.Single || inputText.Length <= maxCharactersPerLine)
-        {
-            result.Add(inputText);
-            return result;
-        }
-
-        // Split long text into manageable chunks
-        string[] sentences = inputText.Split(new char[] { '.', '!', '?' }, StringSplitOptions.RemoveEmptyEntries);
-        
-        string currentChunk = "";
-        foreach (string sentence in sentences)
-        {
-            string trimmed = sentence.Trim();
-            if (string.IsNullOrEmpty(trimmed)) continue;
-
-            // Add punctuation back
-            if (!trimmed.EndsWith(".") && !trimmed.EndsWith("!") && !trimmed.EndsWith("?"))
-            {
-                trimmed += ".";
-            }
-
-            if (currentChunk.Length + trimmed.Length + 1 <= maxCharactersPerLine)
-            {
-                if (!string.IsNullOrEmpty(currentChunk))
-                    currentChunk += " ";
-                currentChunk += trimmed;
-            }
-            else
-            {
-                if (!string.IsNullOrEmpty(currentChunk))
-                {
-                    result.Add(currentChunk);
-                }
-                currentChunk = trimmed;
-            }
-        }
-
-        if (!string.IsNullOrEmpty(currentChunk))
-        {
-            result.Add(currentChunk);
-        }
-
-        // If no sentences found, split by words
-        if (result.Count == 0)
-        {
-            string[] words = inputText.Split(' ');
-            currentChunk = "";
-            
-            foreach (string word in words)
-            {
-                if (currentChunk.Length + word.Length + 1 <= maxCharactersPerLine)
-                {
-                    if (!string.IsNullOrEmpty(currentChunk))
-                        currentChunk += " ";
-                    currentChunk += word;
-                }
-                else
-                {
-                    if (!string.IsNullOrEmpty(currentChunk))
-                    {
-                        result.Add(currentChunk);
-                    }
-                    currentChunk = word;
-                }
-            }
-
-            if (!string.IsNullOrEmpty(currentChunk))
-            {
-                result.Add(currentChunk);
-            }
-        }
-
-        return result.Count > 0 ? result : new List<string> { inputText };
-    }
+    public void SetCycleRest(float duration) => cycleRestDuration = Mathf.Max(0f, duration);
+    public void SetAlertsEnabled(bool enabled) => alertsCanInterrupt = enabled;
     #endregion
 
     #region Display Coroutines
-    private IEnumerator DisplaySequence(Action onComplete)
+
+    private IEnumerator RunDisplay(Action onComplete)
     {
         isDisplaying = true;
-        isInfiniteCycling = enableInfiniteCycle;
-        currentSequenceIndex = 0;
+        isCycling = cycleContinuously;
+        partIndex = 0;
 
-        // Start background effects
-        StartBackgroundEffect();
+        StartBgFx();
 
         do
         {
-            if (displayStyle == DisplayStyle.Sequential && currentTextSequence.Count > 1)
+            if (displayStyle == DisplayStyle.Sequential && textParts.Count > 1)
             {
-                // Sequential display
-                for (int i = 0; i < currentTextSequence.Count; i++)
+                for (int i = 0; i < textParts.Count; i++)
                 {
-                    currentSequenceIndex = i;
-                    yield return StartCoroutine(DisplaySingleText(currentTextSequence[i]));
-                    
-                    if (i < currentTextSequence.Count - 1)
-                    {
+                    partIndex = i;
+                    yield return ShowOnePart(textParts[i]);
+                    if (i < textParts.Count - 1)
                         yield return new WaitForSeconds(sequentialDelay);
-                    }
-                    
-                    // Check if cycling was stopped during display
-                    if (!enableInfiniteCycle && isInfiniteCycling)
-                    {
-                        isInfiniteCycling = false;
-                        break;
-                    }
                 }
             }
             else
             {
-                // Single display (show all at once)
-                string fullText = string.Join(" ", currentTextSequence);
-                yield return StartCoroutine(DisplaySingleText(fullText));
+                yield return ShowOnePart(string.Join(" ", textParts));
             }
-            
-            // If infinite cycling is enabled, wait and continue
-            if (enableInfiniteCycle && isInfiniteCycling)
-            {
-                yield return new WaitForSeconds(cycleRestDuration);
-            }
-            
-        } while (enableInfiniteCycle && isInfiniteCycling);
 
-        StopAllEffects();
-        ResetToOriginal();
-        isDisplaying = false;
-        
-        // Only reset cycling state if infinite cycle is disabled
-        if (!enableInfiniteCycle)
-        {
-            isInfiniteCycling = false;
-        }
-        
+            if (isCycling && cycleContinuously)
+                yield return new WaitForSeconds(cycleRestDuration);
+
+        } while (cycleContinuously && isCycling);
+
+        FinishDisplay();
         onComplete?.Invoke();
     }
 
-    private IEnumerator DisplaySingleText(string text)
+    private IEnumerator ShowOnePart(string text)
     {
-        if (headlineText != null)
-        {
-            headlineText.text = text;
-        }
+        SetText(text);
+        StartTextFx();
 
-        // Start text effects
-        StartTextEffect();
-
-        // Fade in
-        yield return StartCoroutine(FadeCanvasGroup(0f, 1f, fadeInDuration));
-
-        // Display duration
+        yield return Fade(0f, 1f, fadeInDuration);
         yield return new WaitForSeconds(displayDuration);
+        yield return Fade(1f, 0f, fadeOutDuration);
 
-        // Fade out
-        yield return StartCoroutine(FadeCanvasGroup(1f, 0f, fadeOutDuration));
-
-        StopTextEffect();
+        StopTextFx();
     }
 
-    private IEnumerator TypewriterEffect(string text, float charactersPerSecond, Action onComplete)
+    private IEnumerator RunTypewriter(string text, float charsPerSec, Action onComplete)
     {
         isDisplaying = true;
-        
-        if (headlineText == null)
+        StartBgFx();
+
+        yield return Fade(0f, 1f, fadeInDuration);
+
+        if (headlineText != null)
         {
-            isDisplaying = false;
-            onComplete?.Invoke();
-            yield break;
-        }
-
-        // Start background effects
-        StartBackgroundEffect();
-
-        // Fade in canvas
-        yield return StartCoroutine(FadeCanvasGroup(0f, 1f, fadeInDuration));
-
-        // Typewriter effect
-        headlineText.text = "";
-        float delay = 1f / charactersPerSecond;
-        
-        for (int i = 0; i <= text.Length; i++)
-        {
-            headlineText.text = text.Substring(0, i);
-            
-            if (i < text.Length && typewriterSound != null && audioSource != null)
+            headlineText.text = "";
+            float delay = 1f / Mathf.Max(1f, charsPerSec);
+            for (int i = 1; i <= text.Length; i++)
             {
-                PlaySound(typewriterSound);
+                headlineText.text = text[..i];
+                yield return new WaitForSeconds(delay);
             }
-            
-            yield return new WaitForSeconds(delay);
         }
 
-        // Hold for display duration
         yield return new WaitForSeconds(displayDuration);
+        yield return Fade(1f, 0f, fadeOutDuration);
 
-        // Fade out
-        yield return StartCoroutine(FadeCanvasGroup(1f, 0f, fadeOutDuration));
-
-        StopAllEffects();
-        ResetToOriginal();
-        isDisplaying = false;
+        FinishDisplay();
         onComplete?.Invoke();
     }
 
-    private IEnumerator FadeCanvasGroup(float from, float to, float duration)
+    private IEnumerator RunAlert(float duration, Action onComplete)
+    {
+        isDisplaying = true;
+        StartBgFx();
+        StartTextFx();
+
+        SetText(string.Join(" ", textParts));
+
+        yield return Fade(0f, 1f, fadeInDuration);
+        yield return new WaitForSeconds(duration);
+        yield return Fade(1f, 0f, fadeOutDuration);
+
+        StopAllFx();
+        ResetVisuals();
+        isDisplaying = false;
+        isAlert = false;
+
+        onComplete?.Invoke();
+
+        // Resume previous display if we interrupted one
+        if (storedState.valid)
+        {
+            yield return new WaitForSeconds(0.15f);
+            RestoreState();
+        }
+    }
+
+    private IEnumerator Fade(float from, float to, float duration)
     {
         if (canvasGroup == null) yield break;
 
-        float elapsed = 0f;
-        while (elapsed < duration)
+        float t = 0f;
+        while (t < duration)
         {
-            elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / duration);
-            canvasGroup.alpha = Mathf.Lerp(from, to, t);
+            t += Time.deltaTime;
+            canvasGroup.alpha = Mathf.Lerp(from, to, Mathf.Clamp01(t / duration));
             yield return null;
         }
         canvasGroup.alpha = to;
@@ -739,221 +373,267 @@ public class HeadlineController : MonoBehaviour
     #endregion
 
     #region Effects
-    private void UpdateEffects()
-    {
-        if (!isDisplaying) return;
 
-        // Update timers
-        shakeTimer += Time.deltaTime * textEffectSpeed;
-        bobTimer += Time.deltaTime * textEffectSpeed;
-        pulseTimer += Time.deltaTime * textEffectSpeed;
-        rainbowTimer += Time.deltaTime * textEffectSpeed;
-        backgroundEffectTimer += Time.deltaTime * textEffectSpeed;
-    }
-
-    private void StartTextEffect()
+    private void StartTextFx()
     {
-        StopTextEffect();
+        StopTextFx();
         if (textEffect != TextEffect.None)
-        {
-            textEffectCoroutine = StartCoroutine(TextEffectLoop());
-        }
+            textFxRoutine = StartCoroutine(TextFxLoop());
     }
 
-    private void StopTextEffect()
+    private void StopTextFx()
     {
-        if (textEffectCoroutine != null)
-        {
-            StopCoroutine(textEffectCoroutine);
-            textEffectCoroutine = null;
-        }
+        if (textFxRoutine != null) { StopCoroutine(textFxRoutine); textFxRoutine = null; }
     }
 
-    private void StartBackgroundEffect()
+    private void StartBgFx()
     {
-        StopBackgroundEffect();
-        if (backgroundEffect != BackgroundEffect.None)
-        {
-            backgroundEffectCoroutine = StartCoroutine(BackgroundEffectLoop());
-        }
+        StopBgFx();
+        if (bgEffect != BgEffect.None)
+            bgFxRoutine = StartCoroutine(BgFxLoop());
     }
 
-    private void StopBackgroundEffect()
+    private void StopBgFx()
     {
-        if (backgroundEffectCoroutine != null)
-        {
-            StopCoroutine(backgroundEffectCoroutine);
-            backgroundEffectCoroutine = null;
-        }
+        if (bgFxRoutine != null) { StopCoroutine(bgFxRoutine); bgFxRoutine = null; }
     }
 
-    private IEnumerator TextEffectLoop()
+    private void StopAllFx()
     {
-        while (isDisplaying && headlineText != null)
+        StopTextFx();
+        StopBgFx();
+    }
+
+    private IEnumerator TextFxLoop()
+    {
+        while (headlineText != null)
         {
             switch (textEffect)
             {
                 case TextEffect.Shake:
-                    ApplyTextShake();
+                    var shake = new Vector3(
+                        Mathf.Sin(fxTime * 15f) * textFxIntensity * 2f,
+                        Mathf.Sin(fxTime * 20f) * textFxIntensity * 2f, 0f);
+                    headlineText.transform.localPosition = origTextPos + shake;
                     break;
+
                 case TextEffect.BobUpDown:
-                    ApplyTextBob();
+                    float bob = Mathf.Sin(fxTime * 3f) * textFxIntensity * 10f;
+                    headlineText.transform.localPosition = origTextPos + Vector3.up * bob;
                     break;
+
                 case TextEffect.Pulse:
-                    ApplyTextPulse();
+                    float pulse = 1f + Mathf.Sin(fxTime * 4f) * textFxIntensity * 0.1f;
+                    headlineText.transform.localScale = origTextScale * pulse;
                     break;
+
                 case TextEffect.Rainbow:
-                    ApplyTextRainbow();
+                    Color rainbow = Color.HSVToRGB((fxTime * 0.5f) % 1f, 1f, 1f);
+                    headlineText.color = Color.Lerp(origTextColor, rainbow, textFxIntensity);
                     break;
             }
             yield return null;
         }
     }
 
-    private IEnumerator BackgroundEffectLoop()
+    private IEnumerator BgFxLoop()
     {
-        while (isDisplaying && backgroundImage != null)
+        while (backgroundImage != null)
         {
-            switch (backgroundEffect)
+            switch (bgEffect)
             {
-                case BackgroundEffect.Shake:
-                    ApplyBackgroundShake();
+                case BgEffect.Shake:
+                    var shake = new Vector3(
+                        Mathf.Sin(fxTime * 12f) * bgFxIntensity * 3f,
+                        Mathf.Sin(fxTime * 18f) * bgFxIntensity * 3f, 0f);
+                    backgroundImage.transform.localPosition = origBgPos + shake;
                     break;
-                case BackgroundEffect.Flash:
-                    ApplyBackgroundFlash();
+
+                case BgEffect.Flash:
+                    if (bgFlashColors.Length > 0)
+                    {
+                        int idx = Mathf.FloorToInt(fxTime * 8f) % bgFlashColors.Length;
+                        backgroundImage.color = Color.Lerp(origBgColor, bgFlashColors[idx], bgFxIntensity);
+                    }
                     break;
-                case BackgroundEffect.ColorPulse:
-                    ApplyBackgroundColorPulse();
+
+                case BgEffect.ColorPulse:
+                    float p = (Mathf.Sin(fxTime * 3f) + 1f) * 0.5f;
+                    backgroundImage.color = Color.Lerp(origBgColor, Color.white, p * bgFxIntensity * 0.3f);
                     break;
             }
             yield return null;
         }
     }
+    #endregion
 
-    private void ApplyTextShake()
+    #region Internals
+
+    private void PrepareDisplay(string text, Color? color, float scale, TextEffect tFx, BgEffect bFx)
     {
-        if (headlineText == null) return;
-        
-        Vector3 shakeOffset = new Vector3(
-            Mathf.Sin(shakeTimer * 15f) * textEffectIntensity * 2f,
-            Mathf.Sin(shakeTimer * 20f) * textEffectIntensity * 2f,
-            0f
-        );
-        headlineText.transform.localPosition = originalTextPosition + shakeOffset;
+        fxTime = 0f;
+        textEffect = tFx;
+        bgEffect = bFx;
+
+        if (headlineText != null)
+        {
+            headlineText.color = color ?? origTextColor;
+            headlineText.transform.localScale = origTextScale * scale;
+        }
+        if (canvasGroup != null)
+            canvasGroup.alpha = 0f;
+
+        textParts = SplitText(text);
+        partIndex = 0;
     }
 
-    private void ApplyTextBob()
+    private void SetText(string text)
     {
-        if (headlineText == null) return;
-        
-        float bobOffset = Mathf.Sin(bobTimer * 3f) * textEffectIntensity * 10f;
-        Vector3 newPos = originalTextPosition;
-        newPos.y += bobOffset;
-        headlineText.transform.localPosition = newPos;
+        if (headlineText != null)
+            headlineText.text = text;
     }
 
-    private void ApplyTextPulse()
+    private void FinishDisplay()
     {
-        if (headlineText == null) return;
-        
-        float pulseScale = 1f + Mathf.Sin(pulseTimer * 4f) * textEffectIntensity * 0.1f;
-        headlineText.transform.localScale = originalTextScale * pulseScale;
+        StopAllFx();
+        ResetVisuals();
+        isDisplaying = false;
+        isCycling = false;
     }
 
-    private void ApplyTextRainbow()
+    /// <summary> Stop current display coroutine and all effects. </summary>
+    private void Kill()
     {
-        if (headlineText == null) return;
-        
-        Color rainbowColor = Color.HSVToRGB((rainbowTimer * 0.5f) % 1f, 1f, 1f);
-        headlineText.color = Color.Lerp(originalTextColor, rainbowColor, textEffectIntensity);
+        if (displayRoutine != null) { StopCoroutine(displayRoutine); displayRoutine = null; }
+        StopAllFx();
+        isDisplaying = false;
+
+        if (!isAlert)
+        {
+            isCycling = false;
+            storedState.valid = false;
+        }
     }
 
-    private void ApplyBackgroundShake()
+    /// <summary> Stop every coroutine this component owns. </summary>
+    private void StopAllCoroutines()
     {
-        if (backgroundImage == null) return;
-        
-        Vector3 shakeOffset = new Vector3(
-            Mathf.Sin(backgroundEffectTimer * 12f) * backgroundEffectIntensity * 3f,
-            Mathf.Sin(backgroundEffectTimer * 18f) * backgroundEffectIntensity * 3f,
-            0f
-        );
-        backgroundImage.transform.localPosition = originalBackgroundPosition + shakeOffset;
+        if (displayRoutine != null) { StopCoroutine(displayRoutine); displayRoutine = null; }
+        if (textFxRoutine != null)  { StopCoroutine(textFxRoutine);  textFxRoutine = null; }
+        if (bgFxRoutine != null)    { StopCoroutine(bgFxRoutine);    bgFxRoutine = null; }
     }
 
-    private void ApplyBackgroundFlash()
-    {
-        if (backgroundImage == null || backgroundFlashColors.Length == 0) return;
-        
-        int colorIndex = Mathf.FloorToInt(backgroundEffectTimer * 8f) % backgroundFlashColors.Length;
-        Color flashColor = backgroundFlashColors[colorIndex];
-        backgroundImage.color = Color.Lerp(originalBackgroundColor, flashColor, backgroundEffectIntensity);
-    }
-
-    private void ApplyBackgroundColorPulse()
-    {
-        if (backgroundImage == null) return;
-        
-        float pulse = (Mathf.Sin(backgroundEffectTimer * 3f) + 1f) * 0.5f;
-        Color pulseColor = Color.Lerp(originalBackgroundColor, Color.white, pulse * backgroundEffectIntensity * 0.3f);
-        backgroundImage.color = pulseColor;
-    }
-
-    private void StopAllEffects()
-    {
-        StopTextEffect();
-        StopBackgroundEffect();
-    }
-
-    private void ResetToOriginal()
+    private void ResetVisuals()
     {
         if (headlineText != null)
         {
-            headlineText.transform.localPosition = originalTextPosition;
-            headlineText.transform.localScale = originalTextScale;
-            headlineText.color = originalTextColor;
+            headlineText.transform.localPosition = origTextPos;
+            headlineText.transform.localScale = origTextScale;
+            headlineText.color = origTextColor;
         }
-
         if (backgroundImage != null)
         {
-            backgroundImage.transform.localPosition = originalBackgroundPosition;
-            backgroundImage.color = originalBackgroundColor;
+            backgroundImage.transform.localPosition = origBgPos;
+            backgroundImage.color = origBgColor;
         }
     }
     #endregion
 
-    #region Audio
-    private void PlaySound(AudioClip clip)
+    #region Alert State Save / Restore
+
+    private void SaveState()
     {
-        if (audioSource != null && clip != null)
+        if (!isDisplaying || isAlert) return;
+
+        storedState = new DisplayState
         {
-            audioSource.PlayOneShot(clip);
+            valid = true,
+            parts = new List<string>(textParts),
+            index = partIndex,
+            textFx = textEffect,
+            bgFx = bgEffect,
+            textColor = headlineText != null ? headlineText.color : origTextColor,
+            scale = headlineText != null ? headlineText.transform.localScale.x / origTextScale.x : 1f,
+            wasCycling = isCycling
+        };
+    }
+
+    private void RestoreState()
+    {
+        if (!storedState.valid) return;
+
+        textParts = storedState.parts;
+        partIndex = storedState.index;
+        textEffect = storedState.textFx;
+        bgEffect = storedState.bgFx;
+        cycleContinuously = storedState.wasCycling;
+
+        if (headlineText != null)
+        {
+            headlineText.color = storedState.textColor;
+            headlineText.transform.localScale = origTextScale * storedState.scale;
         }
+
+        storedState.valid = false;
+        displayRoutine = StartCoroutine(RunDisplay(null));
     }
     #endregion
 
-    #region Utility
-    private void StopDisplay()
+    #region Text Splitting
+
+    private List<string> SplitText(string input)
     {
-        if (displayCoroutine != null)
+        var result = new List<string>();
+
+        if (displayStyle == DisplayStyle.Single || input.Length <= maxCharsPerLine)
         {
-            StopCoroutine(displayCoroutine);
-            displayCoroutine = null;
+            result.Add(input);
+            return result;
         }
-        StopAllEffects();
-        isDisplaying = false;
-        
-        // Only reset cycling state if not showing an alert
-        if (!isShowingAlert)
+
+        // Try splitting by sentence
+        string[] sentences = input.Split(new[] { '.', '!', '?' }, StringSplitOptions.RemoveEmptyEntries);
+        string chunk = "";
+
+        foreach (string raw in sentences)
         {
-            isInfiniteCycling = false;
-            // Don't reset enableInfiniteCycle here - let it be controlled by public methods only
+            string s = raw.Trim();
+            if (string.IsNullOrEmpty(s)) continue;
+            if (!s.EndsWith('.') && !s.EndsWith('!') && !s.EndsWith('?'))
+                s += ".";
+
+            if (chunk.Length + s.Length + 1 <= maxCharsPerLine)
+            {
+                chunk = string.IsNullOrEmpty(chunk) ? s : chunk + " " + s;
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(chunk)) result.Add(chunk);
+                chunk = s;
+            }
         }
-        
-        // Don't clear stored state when stopping for alerts
-        if (!isShowingAlert)
+        if (!string.IsNullOrEmpty(chunk)) result.Add(chunk);
+
+        // Fallback: split by words
+        if (result.Count == 0)
         {
-            ClearStoredCycleState();
+            chunk = "";
+            foreach (string word in input.Split(' '))
+            {
+                if (chunk.Length + word.Length + 1 <= maxCharsPerLine)
+                {
+                    chunk = string.IsNullOrEmpty(chunk) ? word : chunk + " " + word;
+                }
+                else
+                {
+                    if (!string.IsNullOrEmpty(chunk)) result.Add(chunk);
+                    chunk = word;
+                }
+            }
+            if (!string.IsNullOrEmpty(chunk)) result.Add(chunk);
         }
+
+        return result.Count > 0 ? result : new List<string> { input };
     }
     #endregion
 }

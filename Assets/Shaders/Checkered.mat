@@ -97,7 +97,7 @@ Material:
     - _ColorMode: 0
     - _Cull: 2
     - _Cutoff: 0.5
-    - _Density: 0.66
+    - _Density: 1.24
     - _DetailAlbedoMapScale: 1
     - _DetailNormalMapScale: 1
     - _DistortionBlend: 0.5
@@ -115,11 +115,17 @@ Material:
     - _LightingEnabled: 0
     - _Metallic: 0
     - _Mode: 0
+    - _NormalBias: 0
     - _OcclusionStrength: 1
     - _Parallax: 0.005
+    - _PixelatedShadows: 0
     - _QueueOffset: 0
     - _ReceiveShadows: 1
     - _Scale: 1.77
+    - _ShadowBands: 4.95
+    - _ShadowBias: 0.005
+    - _ShadowPixelSize: 1
+    - _ShadowSharpness: 2.04
     - _Sharpness: 64
     - _Smoothness: 0.5
     - _SmoothnessTextureChannel: 0
@@ -147,6 +153,7 @@ Material:
     - _EvenColor: {r: 0.8867924, g: 0.8867924, b: 0.8867924, a: 1}
     - _OddColor: {r: 0.8018868, g: 0.8018868, b: 0.8018868, a: 1}
     - _SecondaryColor: {r: 0.8, g: 0.8, b: 0.8, a: 1}
+    - _ShadowColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
     - _SoftParticleFadeParams: {r: 0, g: 0, b: 0, a: 0}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []

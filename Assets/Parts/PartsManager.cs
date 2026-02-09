@@ -534,6 +534,48 @@ public class PartsManager : MonoBehaviour
         comp.SetCost(Mathf.FloorToInt(baseBlingCost * rarity.costMultiplier));
     }
 
+    /// <summary>
+    /// Assigns low but workable stats to a part (for budget options).
+    /// Uses reduced stat ranges while maintaining playability.
+    /// </summary>
+    private void AssignBudgetStats(Part part, PartStatRanges ranges, float baseCost)
+    {
+        var distribution = GetDistributionFor(ranges);
+        
+        // Use lower 30% of stat ranges for budget parts
+        float spinMin = ranges.spinRange.x;
+        float spinMax = spinMin + (ranges.spinRange.y - spinMin) * 0.3f;
+        Vector2 budgetSpinRange = new Vector2(spinMin, spinMax);
+        
+        float resistMin = ranges.resistRange.x;
+        float resistMax = resistMin + (ranges.resistRange.y - resistMin) * 0.3f;
+        Vector2 budgetResistRange = new Vector2(resistMin, resistMax);
+        
+        // Generate stats
+        int baseSpin = SampleFromRange(budgetSpinRange, distribution);
+        int baseResist = SampleFromRangeExcluding(budgetResistRange, distribution, baseSpin, minStatDifference);
+        
+        int finalSpin = Mathf.Clamp(ApplyNoise(baseSpin), 2, (int)maxStatValue);
+        int finalResist = Mathf.Clamp(ApplyNoise(baseResist), 2, (int)maxStatValue);
+        
+        // Apply material
+        MaterialData materialData = GetRandomMaterial();
+        ApplyMaterialToPart(part, materialData);
+        
+        // Determine rarity (will likely be Common/Uncommon due to low stats)
+        Rarity partRarity = DetermineRarityFromStats(finalSpin, finalResist, false, materialData);
+        
+        // Assign to part
+        part.spin = finalSpin;
+        part.resistance = finalResist;
+        part.rarity = partRarity;
+        part.SetIsLucky(false);
+        part.SetLuckBonus(1f);
+        
+        // Calculate cost using MaterialData
+        part.SetCost(CalculateCost(finalSpin, finalResist, baseCost, materialData));
+    }
+
     #endregion
 
     #region Lifecycle
@@ -598,11 +640,79 @@ public class PartsManager : MonoBehaviour
             result[i] = comp;
         }
 
-        if (collection == null)
-            collection = new List<T>();
+        collection ??= new List<T>();
         collection.AddRange(result);
         
+        // Ensure there's always a budget option (lowest cost with workable stats)
+        EnsureBudgetOption(result, prefabs);
+        
         return result;
+    }
+
+    /// <summary>
+    /// Ensures there's always a budget part option with low but workable stats.
+    /// If no part exists that is significantly cheaper, replaces the last part with a budget version.
+    /// </summary>
+    private void EnsureBudgetOption<T>(T[] parts, GameObject[] prefabs) where T : Part
+    {
+        if (parts == null || parts.Length < 2 || prefabs == null || prefabs.Length == 0)
+            return;
+
+        // Find the minimum cost among generated parts
+        int minCost = int.MaxValue;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (parts[i] != null)
+            {
+                minCost = Mathf.Min(minCost, parts[i].GetCost());
+            }
+        }
+
+        // Check if there's already a part that is 30+ below the maximum cost
+        int maxCost = int.MinValue;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (parts[i] != null)
+            {
+                maxCost = Mathf.Max(maxCost, parts[i].GetCost());
+            }
+        }
+
+        bool hasBudgetOption = false;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (parts[i] != null && parts[i].GetCost() <= maxCost - 30)
+            {
+                hasBudgetOption = true;
+                break;
+            }
+        }
+
+        // If no budget option exists, replace the last part with a budget version
+        if (!hasBudgetOption && parts.Length > 0)
+        {
+            int lastIndex = parts.Length - 1;
+            
+            // Destroy old part
+            if (parts[lastIndex] != null)
+                Destroy(parts[lastIndex].gameObject);
+
+            // Create budget part with low but workable stats
+            int randomPrefabIdx = Random.Range(0, prefabs.Length);
+            var budgetPrefab = prefabs[randomPrefabIdx];
+            var budgetInstance = Instantiate(budgetPrefab);
+            var budgetPart = budgetInstance.AddComponent<T>();
+            
+            // Assign budget stats based on part type
+            if (budgetPart is Crown)
+                AssignBudgetStats(budgetPart, crownStats, baseCrownCost);
+            else if (budgetPart is Link)
+                AssignBudgetStats(budgetPart, linkStats, baseLinkCost);
+            else if (budgetPart is Driver)
+                AssignBudgetStats(budgetPart, driverStats, baseDriverCost);
+            
+            parts[lastIndex] = budgetPart;
+        }
     }
 
     #endregion
@@ -666,7 +776,103 @@ public class PartsManager : MonoBehaviour
 
         if (blings == null) blings = new List<Bling>();
         blings.AddRange(result);
+        
+        // Ensure there's always a budget bling option
+        EnsureBudgetBlingOption(result, commonBling);
+        
         return result;
+    }
+
+    /// <summary>
+    /// Ensures there's always a budget bling option with low but workable stats.
+    /// If no bling exists that is significantly cheaper, replaces the last bling with a budget version.
+    /// </summary>
+    private void EnsureBudgetBlingOption(Bling[] blings, GameObject[] commonBlingPool)
+    {
+        if (blings == null || blings.Length < 2 || commonBlingPool == null || commonBlingPool.Length == 0)
+            return;
+
+        // Find min and max costs
+        int minCost = int.MaxValue;
+        int maxCost = int.MinValue;
+        for (int i = 0; i < blings.Length; i++)
+        {
+            if (blings[i] != null)
+            {
+                int cost = blings[i].GetCost();
+                minCost = Mathf.Min(minCost, cost);
+                maxCost = Mathf.Max(maxCost, cost);
+            }
+        }
+
+        // Check if there's already a bling that is 30+ below the maximum cost
+        bool hasBudgetOption = false;
+        for (int i = 0; i < blings.Length; i++)
+        {
+            if (blings[i] != null && blings[i].GetCost() <= maxCost - 30)
+            {
+                hasBudgetOption = true;
+                break;
+            }
+        }
+
+        // If no budget option exists, replace the last bling with a budget version
+        if (!hasBudgetOption && blings.Length > 0)
+        {
+            int lastIndex = blings.Length - 1;
+            
+            // Destroy old bling
+            if (blings[lastIndex] != null)
+                Destroy(blings[lastIndex].gameObject);
+
+            // Create budget bling using common rarity
+            var budgetPrefab = commonBlingPool[Random.Range(0, commonBlingPool.Length)];
+            var budgetInstance = Instantiate(budgetPrefab);
+            var budgetBling = budgetInstance.AddComponent<Bling>();
+
+            AssignBudgetBlingStats(budgetBling, commonBlingRarity);
+            blings[lastIndex] = budgetBling;
+        }
+    }
+
+    /// <summary>
+    /// Assigns low but workable stats to a bling (for budget options).
+    /// </summary>
+    private void AssignBudgetBlingStats(Bling bling, BlingRarity rarity)
+    {
+        var distribution = GetDistributionFor(blingStats);
+        
+        // Use lower 30% of stat ranges for budget blings
+        float spinMin = blingStats.spinRange.x;
+        float spinMax = spinMin + (blingStats.spinRange.y - spinMin) * 0.3f;
+        Vector2 budgetSpinRange = new Vector2(spinMin, spinMax);
+        
+        float resistMin = blingStats.resistRange.x;
+        float resistMax = resistMin + (blingStats.resistRange.y - resistMin) * 0.3f;
+        Vector2 budgetResistRange = new Vector2(resistMin, resistMax);
+        
+        // Generate stats
+        int baseSpin = SampleFromRange(budgetSpinRange, distribution);
+        int baseResist = SampleFromRangeExcluding(budgetResistRange, distribution, baseSpin, minStatDifference);
+        
+        int finalSpin = Mathf.Clamp(ApplyNoise(baseSpin), 1, (int)maxStatValue);
+        int finalResist = Mathf.Clamp(ApplyNoise(baseResist), 1, (int)maxStatValue);
+        
+        // Apply material
+        MaterialData materialData = GetRandomMaterial();
+        ApplyMaterialToPart(bling, materialData);
+        
+        // Determine rarity
+        Rarity blingRarity = DetermineRarityFromStats(finalSpin, finalResist, false, materialData);
+        
+        bling.spin = finalSpin;
+        bling.resistance = finalResist;
+        bling.SetIsLucky(false);
+        bling.SetLuckBonus(1f);
+        bling.rarity = blingRarity;
+        
+        // Set cost using common rarity multiplier
+        bling.SetCost(Mathf.FloorToInt(baseBlingCost * rarity.costMultiplier));
     }
 
     /// <summary>

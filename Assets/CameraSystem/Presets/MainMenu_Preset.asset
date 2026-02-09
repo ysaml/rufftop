@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: MainMenu_Preset
   m_EditorClassIdentifier: 
   positionOffset: {x: 0, y: 0, z: 0}
-  fixedPosition: {x: 0, y: -69.5, z: 126}
+  fixedPosition: {x: 0, y: 20, z: 46}
   useFixedPosition: 1
-  fixedRotation: {x: 200, y: 0, z: 0}
+  fixedRotation: {x: 0, y: 0, z: 0}
   lookAtTargets: 0
   smoothTime: 0.3
   useSmoothTimeCurve: 0

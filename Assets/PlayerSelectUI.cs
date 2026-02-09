@@ -92,6 +92,16 @@ public class PlayerSelectUI : MonoBehaviour
     [SerializeField] private Image countdownProgressImage;
     [SerializeField] private GameObject countdownUI;
     
+    [Header("UI Pendulum Physics")]
+    [SerializeField] private bool enablePendulumPhysics = true;
+    [SerializeField] private float pendulumSpringForce = 50f; // How strong the return force is
+    [SerializeField] private float pendulumDamping = 5f; // How much friction/air resistance
+    [SerializeField] private float pendulumMass = 1f; // Mass of the UI (affects inertia)
+    [SerializeField] private float pendulumImpulseStrength = 15f; // Force applied when moving
+    [SerializeField] private float pendulumMaxAngle = 15f; // Maximum swing angle in degrees
+    [SerializeField] private float pendulumMaxVelocity = 200f; // Maximum angular velocity in degrees/second
+    [SerializeField] private float pendulumMinImpulseAtMaxVelocity = 0.1f; // Minimal impulse when at max velocity
+    
     #endregion
 
     #region Constants
@@ -143,6 +153,11 @@ public class PlayerSelectUI : MonoBehaviour
     private bool isAISelecting = false;
     [SerializeField] private float aiSelectionInterval = 0.1f;
     [SerializeField] private bool enableSmartSelection = false;
+    
+    // Pendulum physics state
+    private float pendulumAngle = 0f; // Current angle in degrees
+    private float pendulumAngularVelocity = 0f; // Current angular velocity in degrees/second
+    private Quaternion pendulumOriginalRotation = Quaternion.identity;
     #endregion
 
     #region Public Properties
@@ -203,6 +218,12 @@ public class PlayerSelectUI : MonoBehaviour
                 selectInputTimer = selectInputInterval;
             }
         }
+        
+        // Update pendulum physics
+        if (enablePendulumPhysics && playerSelectUI != null)
+        {
+            UpdatePendulumPhysics();
+        }
     }
 
     public void Initialize()
@@ -237,6 +258,12 @@ public class PlayerSelectUI : MonoBehaviour
         if (isAI && enableSmartSelection)
         {
             StartAISelection();
+        }
+        
+        // Store original rotation for pendulum
+        if (playerSelectUI != null)
+        {
+            pendulumOriginalRotation = playerSelectUI.transform.localRotation;
         }
     }
 
@@ -1006,9 +1033,16 @@ public class PlayerSelectUI : MonoBehaviour
         {
             // Horizontal: change column
             int length = Mathf.Max(1, GetRowLength(row));
-            col = Mod(col + Mathf.RoundToInt(v.x), length);
+            int direction = Mathf.RoundToInt(v.x);
+            col = Mod(col + direction, length);
             selectedColsPerRow[row] = col;
             ApplySelection();
+            
+            // Apply pendulum impulse based on horizontal movement
+            if (enablePendulumPhysics)
+            {
+                ApplyPendulumImpulse(direction);
+            }
         }
         SoundManager.PlaySound(SoundType.UIMove, null, 0.5f);
     }
@@ -2013,6 +2047,66 @@ public class PlayerSelectUI : MonoBehaviour
         }
         
         longPressCheckCoroutine = null;
+    }
+    #endregion
+
+    #region Pendulum Physics
+    private void UpdatePendulumPhysics()
+    {
+        
+        float deltaTime = Time.deltaTime;
+        if (deltaTime <= 0f) return;
+        
+        // Calculate spring force (restoring force towards center)
+        float springForce = -pendulumSpringForce * pendulumAngle;
+        
+        // Calculate damping force (opposes velocity)
+        float dampingForce = -pendulumDamping * pendulumAngularVelocity;
+        
+        // Total force
+        float totalForce = springForce + dampingForce;
+        
+        // Calculate acceleration (F = ma, so a = F/m)
+        float angularAcceleration = totalForce / pendulumMass;
+        
+        // Update velocity
+        pendulumAngularVelocity += angularAcceleration * deltaTime;
+        
+        // Clamp velocity to max
+        pendulumAngularVelocity = Mathf.Clamp(pendulumAngularVelocity, -pendulumMaxVelocity, pendulumMaxVelocity);
+        
+        // Update angle
+        pendulumAngle += pendulumAngularVelocity * deltaTime;
+        
+        // Clamp angle to max
+        pendulumAngle = Mathf.Clamp(pendulumAngle, -pendulumMaxAngle, pendulumMaxAngle);
+        
+        // Apply rotation
+        transform.localRotation = pendulumOriginalRotation * Quaternion.Euler(0f, 0f, pendulumAngle);
+    }
+    
+    private void ApplyPendulumImpulse(float direction)
+    {
+        if (!enablePendulumPhysics) return;
+        
+        // Calculate impulse strength based on current velocity
+        // If we're at max velocity, only apply minimal impulse
+        float velocityRatio = Mathf.Abs(pendulumAngularVelocity) / pendulumMaxVelocity;
+        float impulseMultiplier = Mathf.Lerp(1f, pendulumMinImpulseAtMaxVelocity, velocityRatio);
+        
+        // Apply impulse in the direction of movement
+        float impulse = direction * pendulumImpulseStrength * impulseMultiplier;
+        pendulumAngularVelocity += impulse;
+        
+        // Clamp to max velocity
+        pendulumAngularVelocity = Mathf.Clamp(pendulumAngularVelocity, -pendulumMaxVelocity, pendulumMaxVelocity);
+    }
+    
+    public void ResetPendulum()
+    {
+        pendulumAngle = 0f;
+        pendulumAngularVelocity = 0f;
+        transform.localRotation = pendulumOriginalRotation;
     }
     #endregion
 

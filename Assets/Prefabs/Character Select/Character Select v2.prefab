@@ -1550,7 +1550,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 9.2, y: 8}
+  m_AnchoredPosition: {x: 9.200012, y: 8}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!1 &1266849865052282946
@@ -4040,11 +4040,11 @@ RectTransform:
   - {fileID: 6683253471043726283}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
+  m_AnchorMin: {x: 0.5, y: 1}
+  m_AnchorMax: {x: 0.5, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 400, y: 400}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_SizeDelta: {x: 335, y: 320}
+  m_Pivot: {x: 0.5, y: 0.8}
 --- !u!114 &2448878200126979345
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4145,6 +4145,14 @@ MonoBehaviour:
   countdownDuration: 3
   countdownProgressImage: {fileID: 550341068559656140}
   countdownUI: {fileID: 24201634966810577}
+  enablePendulumPhysics: 1
+  pendulumSpringForce: 100
+  pendulumDamping: 3
+  pendulumMass: 12
+  pendulumImpulseStrength: 50
+  pendulumMaxAngle: 20
+  pendulumMaxVelocity: 200
+  pendulumMinImpulseAtMaxVelocity: 0.1
   aiSelectionInterval: 0.5
   enableSmartSelection: 1
   isLinked: 0
@@ -4203,7 +4211,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2090621379769087130}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6b0d931d37ac60e4595d9677934b902d, type: 3}
   m_Name: 
@@ -4252,7 +4260,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0.000015258789, y: -15.740013}
+  m_AnchoredPosition: {x: 0, y: -15.740021}
   m_SizeDelta: {x: 0, y: -31.479973}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &5930314979790723697
@@ -5759,7 +5767,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: -11.800003, y: 8}
+  m_AnchoredPosition: {x: -11.799988, y: 8}
   m_SizeDelta: {x: 55.19, y: 22.11111}
   m_Pivot: {x: 1, y: 0.5}
 --- !u!222 &4399333240763250331

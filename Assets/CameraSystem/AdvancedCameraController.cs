@@ -474,7 +474,7 @@ public class AdvancedCameraController : MonoBehaviour
     
     private void UpdateCountdown()
     {
-        Vector3 centerPoint = GetCenterPoint();
+        Vector3 centerPoint = Vector3.zero;
         
         // Orbit around center
         orbitAngle += countdownPreset.orbitSpeed * Time.unscaledDeltaTime;
@@ -486,7 +486,7 @@ public class AdvancedCameraController : MonoBehaviour
             Mathf.Cos(rad) * countdownPreset.orbitRadius
         );
         
-        transform.position = Vector3.SmoothDamp(transform.position, orbitPos, ref velocity, 0.2f);
+        transform.position = Vector3.SmoothDamp(transform.position, orbitPos, ref velocity, 0.5f);
         LookAt(centerPoint);
         UpdateZoom(countdownPreset, countdownPreset.maxZoom);
     }

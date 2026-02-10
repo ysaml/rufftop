@@ -151,6 +151,7 @@ public class PlayerSelectUI : MonoBehaviour
     // AI Selection fields
     private Coroutine aiSelectionCoroutine;
     private bool isAISelecting = false;
+    [Header("AI Selection Settings")]
     [SerializeField] private float aiSelectionInterval = 0.1f;
     [SerializeField] private bool enableSmartSelection = false;
     
@@ -220,7 +221,7 @@ public class PlayerSelectUI : MonoBehaviour
         }
         
         // Update pendulum physics
-        if (enablePendulumPhysics && playerSelectUI != null)
+        if (enablePendulumPhysics)
         {
             UpdatePendulumPhysics();
         }

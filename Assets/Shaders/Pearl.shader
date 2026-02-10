@@ -11,6 +11,8 @@ Shader "Custom/Pearlescent_URP"
         _SpecularIntensity("Specular Intensity", Range(0,2)) = 1.0
         _Iterations("Iridescence Function Iterations (Power)", Range(0,20)) = 5
         _IridescenceStrength("Iridescence Strength", Range(0,1)) = 1.0
+        _PulseSpeed("Pulse Speed", Range(0,10)) = 2.0
+        _PulseIntensity("Pulse Intensity", Range(0,1)) = 0.3
     }
 
     SubShader
@@ -48,6 +50,8 @@ Shader "Custom/Pearlescent_URP"
                 float _SpecularIntensity;
                 float _Iterations;
                 float _IridescenceStrength;
+                float _PulseSpeed;
+                float _PulseIntensity;
             CBUFFER_END
 
             struct Attributes
@@ -100,13 +104,18 @@ Shader "Custom/Pearlescent_URP"
                 float3 worldNormal = normalize(input.normalWS);
                 float3 viewDir = normalize(_WorldSpaceCameraPos - input.positionWS);
                 
+                // Pulsing effect using time
+                float pulse = sin(_Time.y * _PulseSpeed) * 0.5 + 0.5; // Oscillates between 0 and 1
+                float pulseModifier = 1.0 + (pulse - 0.5) * _PulseIntensity;
+                
                 // Iridescence calculation based on view angle
                 float dotProduct = dot(worldNormal, viewDir);
                 float iridVal = iridFunc(abs(dotProduct));
                 
-                // Mix between the three colors based on iridescence value
+                // Mix between the three colors based on iridescence value with pulse
                 float4 iridColor1 = mixColors(_ColorDirect, _ColorThird, iridVal);
-                float4 iridColor = mixColors(_Color, iridColor1, iridVal * _IridescenceStrength);
+                float pulsedIridescence = iridVal * _IridescenceStrength * pulseModifier;
+                float4 iridColor = mixColors(_Color, iridColor1, pulsedIridescence);
                 
                 // Get main light
                 Light mainLight = GetMainLight();
@@ -133,6 +142,66 @@ Shader "Custom/Pearlescent_URP"
                 
                 return float4(finalColor, iridColor.a);
             }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+
+            HLSLPROGRAM
+            #pragma vertex ShadowPassVertex
+            #pragma fragment ShadowPassFragment
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+            };
+
+            float3 _LightDirection;
+
+            float4 GetShadowPositionHClip(Attributes input)
+            {
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+
+                float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, _LightDirection));
+
+            #if UNITY_REVERSED_Z
+                positionCS.z = min(positionCS.z, positionCS.w * UNITY_NEAR_CLIP_VALUE);
+            #else
+                positionCS.z = max(positionCS.z, positionCS.w * UNITY_NEAR_CLIP_VALUE);
+            #endif
+
+                return positionCS;
+            }
+
+            Varyings ShadowPassVertex(Attributes input)
+            {
+                Varyings output;
+                output.positionCS = GetShadowPositionHClip(input);
+                return output;
+            }
+
+            half4 ShadowPassFragment(Varyings input) : SV_TARGET
+            {
+                return 0;
+            }
+
             ENDHLSL
         }
     }

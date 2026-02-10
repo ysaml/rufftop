@@ -4146,13 +4146,13 @@ MonoBehaviour:
   countdownProgressImage: {fileID: 550341068559656140}
   countdownUI: {fileID: 24201634966810577}
   enablePendulumPhysics: 1
-  pendulumSpringForce: 100
-  pendulumDamping: 3
-  pendulumMass: 12
-  pendulumImpulseStrength: 50
+  pendulumSpringForce: 80
+  pendulumDamping: 5
+  pendulumMass: 1
+  pendulumImpulseStrength: 35
   pendulumMaxAngle: 20
   pendulumMaxVelocity: 200
-  pendulumMinImpulseAtMaxVelocity: 0.1
+  pendulumMinImpulseAtMaxVelocity: 1
   aiSelectionInterval: 0.5
   enableSmartSelection: 1
   isLinked: 0

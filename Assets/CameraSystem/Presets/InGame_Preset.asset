@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed819007b94a29a41abac1abe47b49ff, type: 3}
   m_Name: InGame_Preset
   m_EditorClassIdentifier: 
-  positionOffset: {x: 0, y: 25, z: -30}
+  positionOffset: {x: 0, y: 25, z: -25}
   fixedPosition: {x: 0, y: 0, z: 0}
   useFixedPosition: 0
   fixedRotation: {x: 25, y: 0, z: 0}

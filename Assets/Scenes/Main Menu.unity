@@ -46310,7 +46310,7 @@ MonoBehaviour:
     verticalBoostFactor: 0.15
   - profileName: Aggressive
     baseForce: 15
-    spinInfluence: 0.95
+    spinInfluence: 1
     massInfluence: 0.3
     resistanceReduction: 0.25
     verticalBoostFactor: 0.15
@@ -46322,7 +46322,7 @@ MonoBehaviour:
     verticalBoostFactor: 0.15
   minimumForce: 100
   maximumForce: 4000
-  forceMultiplier: 30
+  forceMultiplier: 27
   damageMultiplier: 0.01
   impactCooldownDuration: 0.2
   randomness:
@@ -64212,7 +64212,7 @@ AudioSource:
   m_Volume: 1
   m_Pitch: 1
   Loop: 1
-  Mute: 0
+  Mute: 1
   Spatialize: 0
   SpatializePostEffects: 0
   Priority: 101
@@ -148459,7 +148459,7 @@ MeshCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 949021744964081660}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: b396ffb0416a47f4590a977343c27b4d, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 64
@@ -148490,7 +148490,7 @@ Rigidbody:
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
   m_IncludeLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 64
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -148500,7 +148500,7 @@ Rigidbody:
   m_IsKinematic: 1
   m_Interpolate: 1
   m_Constraints: 126
-  m_CollisionDetection: 1
+  m_CollisionDetection: 2
 --- !u!224 &8376138267633442606
 RectTransform:
   m_ObjectHideFlags: 0

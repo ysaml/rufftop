@@ -5406,7 +5406,7 @@ ParticleSystem:
       serializedVersion: 2
       minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 1, g: 1, b: 1, a: 0.4745098}
+      maxColor: {r: 1, g: 1, b: 1, a: 0.42745098}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -6170,7 +6170,7 @@ ParticleSystem:
         m_Curve:
         - serializedVersion: 3
           time: 0
-          value: 0.2297287
+          value: 0.6359787
           inSlope: 2
           outSlope: 2
           tangentMode: 0
@@ -6197,12 +6197,12 @@ ParticleSystem:
           outWeight: 0.33333334
         - serializedVersion: 3
           time: 1
-          value: 0
-          inSlope: -17.36819
-          outSlope: -17.36819
+          value: 0.4375
+          inSlope: -4.884758
+          outSlope: -4.884758
           tangentMode: 0
           weightedMode: 0
-          inWeight: 0.38161844
+          inWeight: 0.606835
           outWeight: 0
         m_PreInfinity: 2
         m_PostInfinity: 2
@@ -15029,7 +15029,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8029420695419240165}
   serializedVersion: 5
-  m_Mass: 4
+  m_Mass: 5
   m_LinearDamping: 0.1
   m_AngularDamping: 0.1
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -15083,16 +15083,16 @@ MonoBehaviour:
   shieldObject: {fileID: 8571761660277850167}
   dashEffect: {fileID: 25062906501007893}
   shieldEffect: {fileID: 3460342259994887711}
-  dashForce: 140
-  moveSpeed: 50
-  maxMoveSpeed: 110
-  moveAcceleration: 80
+  dashForce: 130
+  moveSpeed: 60
+  maxMoveSpeed: 150
+  moveAcceleration: 90
   directionLerpSpeed: 45
   initialShieldCooldown: 2
   initialDashCooldown: 1.5
   directionIndicator: {fileID: 2031343635405789987}
-  inputBufferTime: 0.4
-  recoveryDuration: 0.5
+  inputBufferTime: 0.37
+  recoveryDuration: 1
   recoveryEffectivenessReduction: 0.8
   recoveryTurnSpeedReduction: 0.5
   onDash:
@@ -15152,8 +15152,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7f8e3d2c4b5a6e9f8a7b6c5d4e3f2a1b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  isRandom: 1
-  personality: 0
+  isRandom: 0
+  personality: 1
   aiDifficulty: 3
   reactionTime: 0.3
   decisionUpdateInterval: 0.5
@@ -15164,16 +15164,16 @@ MonoBehaviour:
   defensiveRange: 7
   shieldHealthThreshold: 0.4
   criticalHealthThreshold: 0.2
-  arenaRadius: 12
-  safeZoneRadius: 6
-  dangerZoneRadius: 12
+  arenaRadius: 1
+  safeZoneRadius: 1
+  dangerZoneRadius: 1
   boundaryAvoidanceStrength: 6
-  centerPullStrength: 1
+  centerPullStrength: 5
   dashCooldownBuffer: 0.5
   shieldCooldownBuffer: 0.5
   dashChanceWhenClose: 0.7
   shieldChanceWhenHit: 0.3
-  showDebugGizmos: 1
+  showDebugGizmos: 0
 --- !u!1 &8171133157429488367
 GameObject:
   m_ObjectHideFlags: 0

@@ -175,6 +175,12 @@ public class HeadlineController : MonoBehaviour
                      TextEffect tFx = TextEffect.None, BgEffect bFx = BgEffect.None,
                      Action onComplete = null)
     {
+        if(text == headlineText.text && isDisplaying)
+        {
+            // Already showing this text, ignore
+            onComplete?.Invoke();
+            return;
+        }
         if (string.IsNullOrEmpty(text)) { onComplete?.Invoke(); return; }
 
         Kill();

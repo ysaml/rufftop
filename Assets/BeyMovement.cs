@@ -421,8 +421,8 @@ public class BeyMovement : MonoBehaviour
         
         // Apply movement based on current direction
         ApplyMovement();
-        UpdateDashEffectDirection();
         UpdateDirectionIndicator();
+        UpdateDashEffectDirection();
         // Surface alignment (sample below the bey and orient to the surface normal)
         Vector3 rayStart = transform.position + Vector3.up * alignRayOffset;
         if (Physics.Raycast(rayStart, Vector3.down, out RaycastHit hit, surfaceRayDistance, surfaceMask))
@@ -518,13 +518,11 @@ public class BeyMovement : MonoBehaviour
 
     private void UpdateDashEffectDirection()
     {
-        if (dashEffect == null) return;
         dashEffect.transform.rotation = Quaternion.LookRotation(-currentMoveDirection, transform.up);
     }
 
     private void UpdateDirectionIndicator()
     {
-        if (directionIndicator == null) return;
         directionIndicator.rotation = Quaternion.LookRotation(currentMoveDirection, transform.up);
     }
     
@@ -699,14 +697,11 @@ public class BeyMovement : MonoBehaviour
         float effectiveness = IsInRecovery ? recoveryEffectivenessReduction : 1f;
         float effectiveDashForce = dashForce * effectiveness;
         
-        Vector3 dashDirection = isAI ?  (Vector3.zero - transform.position).normalized : currentMoveDirection ;
-        
         while (elapsed < dashDuration)
         {
             elapsed += Time.fixedDeltaTime;
-            
             // Apply velocity in physics step for consistent behavior across editor and builds
-            selfRigidbody.linearVelocity += effectiveDashForce * Time.fixedDeltaTime * dashDirection;
+            selfRigidbody.linearVelocity += effectiveDashForce * Time.fixedDeltaTime * currentMoveDirection;
             yield return new WaitForFixedUpdate();
         }
         

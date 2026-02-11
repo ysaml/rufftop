@@ -856,6 +856,7 @@ public class PlayerSelectUI : MonoBehaviour
         else
         {
             totalCostText.color = Color.black;
+            headlineController.Show(mainBey.getPoints + " point" + (mainBey.getPoints != 1 ? "s" : ""), Color.black, 1f, HeadlineController.TextEffect.None, HeadlineController.BgEffect.None);
         }
         totalCostText.text = $"₱{totalCost:0.##}";
         this.totalCost = totalCost;
@@ -1762,7 +1763,7 @@ public class PlayerSelectUI : MonoBehaviour
             "Dizzy", "Giddy", "Dopey", "Zesty", "Funky",
 
             // Movement
-            "Wiggly", "Jiggly", "Jerky", "Bouncy", "Speedy", 
+            "Wiggly", "Jiggly", "Bouncy", "Speedy", 
             "Slowy", "Twisty", "Shaky", "Fizzy", "Zoomy"
         };
 
@@ -1881,7 +1882,7 @@ public class PlayerSelectUI : MonoBehaviour
             }
         }
 
-        return Titleize(nameBuilder.ToString());
+        return Titleize(nameBuilder.ToString().ToLower());
     }
 
     #endregion

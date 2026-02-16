@@ -26,29 +26,11 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
     private MonoBehaviour localStickerManager;
     public MonoBehaviour GetLocalStickerManager => localStickerManager;
 
-    [SerializeField] int coins = 0;
-    public int getCoins => coins;
-    public void AddCoins(int amount)
-    {
-        coins += amount;
-    }
-    public void DeductCoins(int amount)
-    {
-        coins = Mathf.Max(0, coins - amount);
-    }
-    [SerializeField] int points = 0;
-    public int getPoints => points;
-    public void AddPoints(int amount)
-    {
-        points += amount;
-    }
-    public void DeductPoints(int amount)
-    {
-        points = Mathf.Max(0, points - amount);
-        
-    }
-    [SerializeField] bool winner = false;
-    public bool IsWinner => winner;
+    // Player ID for Register.GetPlayerData() lookups (e.g. "P1", "P2")
+    // Set by PlayerSelectUI during TransferBuild, used by Register for global score/coin data
+    private string playerId;
+    public string GetPlayerId => playerId;
+    public void SetPlayerId(string id) => playerId = id;
     [Header("Bey UI")]
     [SerializeField] string beyName = "DefaultBey";
     public string getBeyName => beyName;
@@ -79,6 +61,15 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
     //[SerializeField] float spinDecayPerSecond = 60f;       // degrees/s lost per second
     [SerializeField] Transform visualTransform = null;     // child to rotate for visual spin (optional)
     [SerializeField] ParticleSystem shieldBreakEffect;
+    
+    // Track last attacker for battle stats
+    private BeyMovement lastAttacker;
+    public BeyMovement LastAttacker 
+    { 
+        get => lastAttacker; 
+        set => lastAttacker = value; 
+    }
+    
     [Header("Collision / Interaction")]
     [SerializeField] float collisionForceMultiplier = 1.0f; // scales force applied during collision
     public float getCollisionForceMultiplier => collisionForceMultiplier;
@@ -179,6 +170,11 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
     // IGravityAffected implementation
     public bool IsDestroyed => this == null || gameObject == null;
     
+    /// <summary>
+    /// Gets the effective coin bonus including material properties
+    /// </summary>
+    public int EffectiveCoinBonus => totalFlatCoinBonus;
+    
     public void ApplyGravity(Vector3 gravityForce)
     {
         if (CurrentState != BeyState.Spinning || selfRigidbody == null) return;
@@ -268,15 +264,6 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
             GravityManager.Instance.RegisterObject(this);
             isRegisteredWithGravity = true;
         }
-    }
-    public void ResetCoins()
-    {
-        coins = 0;
-    }
-
-    public void ResetPoints()
-    {
-        points = 0;
     }
 
     public void Initialize(float spin, float weight, float resistance, string beyName, bool isAI = false)
@@ -426,11 +413,10 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
 
     public void ResetBlade()
     {
-        directionIndicator.gameObject.SetActive(false);
+        directionIndicator.gameObject.SetActive(true);
         CurrentState = BeyState.Offline;
         selfRigidbody.collisionDetectionMode = CollisionDetectionMode.Discrete;
         selfRigidbody.isKinematic = true;
-        selfRigidbody.useGravity = false;
         selfRigidbody.interpolation = RigidbodyInterpolation.None;
         
         // Unregister from gravity manager when resetting
@@ -445,7 +431,6 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
         shieldBreakEffect.Stop();
         shieldObject.SetActive(false);
         lowShield = true;
-        winner = false;
         smokeTrailPrefab.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         if(isAI && aiController != null)
             aiController.ResetAI();
@@ -768,9 +753,6 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
         if (selfRigidbody == null) selfRigidbody = GetComponent<Rigidbody>();
         selfRigidbody.isKinematic = false;
         
-        // Use custom gravity instead of Unity's built-in gravity
-        selfRigidbody.useGravity = !useCustomGravity;
-        
         selfRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         selfRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
         selfRigidbody.WakeUp();
@@ -787,19 +769,26 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
     public void Die()
     {
         if(CurrentState.Equals(BeyState.Offline)) return;
-        ResetBlade();
         AdvancedCameraController.Instance.Shake(0.5f, 0.5f);
+        AdvancedCameraController.Instance.RemoveTarget(this);
         SoundManager.PlaySound(SoundType.BeyFall, null, 0.7f);
         ParticleEffectManager.Instance.PlayEffect(transform.position, ParticleEffectType.Death);
-        GameManager.Instance.CheckForWinner();
-        AddCoins(GetEffectiveCoinBonus(50)); // Material bonuses are now automatically included
-    }
-
-    public void Winner()
-    {
-        winner = true;
-        AddPoints(1);
-        AddCoins(GetEffectiveCoinBonus(80)); // Material bonuses are now automatically included
+        
+        // Route through GameModeManager for stock/timed mode handling
+        if (GameModeManager.Instance != null && GameModeManager.Instance.IsMatchActive)
+        {
+            GameModeManager.Instance.OnPlayerDied(this);
+        }
+        else
+        {
+            // Fallback: original behavior
+            ResetBlade();
+            GameManager.Instance.CheckForWinner();
+            // Award coins via global player data
+            if (!string.IsNullOrEmpty(playerId))
+                Register.GetPlayerData(playerId).AddCoins(EffectiveCoinBonus + 50);
+        }
+        
     }
 
     public void SetState(BeyState state)
@@ -810,13 +799,23 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
         get; set;
      }
     // Shield and Damage System
-    public float TakeDamage(float damageAmount)
+    public float TakeDamage(float damageAmount, BeyMovement attacker = null)
     {
         if (CurrentState != BeyState.Spinning) return 0f;
         CurrentDamageAmount = damageAmount;
 
         onTakeDamage.Invoke(this);
-        
+
+        // Track last attacker for kill attribution
+        if (attacker != null && attacker != this)
+            lastAttacker = attacker;
+
+        // Track damage stats
+        if (!string.IsNullOrEmpty(playerId))
+            Register.GetPlayerData(playerId).RecordDamageTaken(damageAmount);
+
+        if (attacker != null && attacker != this && !string.IsNullOrEmpty(attacker.GetPlayerId))
+            Register.GetPlayerData(attacker.GetPlayerId).RecordDamageDealt(damageAmount);
         
         // Reduce shield bar
         shieldBar -= CurrentDamageAmount / (1f + resistance);
@@ -1013,13 +1012,5 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
     {
         materialDataDirty = true;
         UpdateMaterialProperties();
-    }
-    
-    /// <summary>
-    /// Gets the effective coin bonus including material properties
-    /// </summary>
-    public int GetEffectiveCoinBonus(int baseAmount)
-    {
-        return baseAmount + totalFlatCoinBonus;
     }
 }

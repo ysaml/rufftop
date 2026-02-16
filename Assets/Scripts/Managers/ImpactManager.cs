@@ -159,7 +159,7 @@ public class ImpactManager : MonoBehaviour
         [Header("Limits")]
         [Range(0f, 50f), Tooltip("Maximum vertical force that can be applied")]
         public float maxVerticalForce = 15f;
-        [Range(0f, 10f), Tooltip("Maximum upward velocity a bey can have from impacts")]
+        [Range(0f, 100f), Tooltip("Maximum upward velocity a bey can have from impacts")]
         public float maxUpwardVelocity = 8f;
         
         [Header("Randomness")]
@@ -234,7 +234,6 @@ public class ImpactManager : MonoBehaviour
     [SerializeField] private AdvancedPhysicsSettings physics = new AdvancedPhysicsSettings();
 
     [Header("═══ DEBUG ═══")]
-    [SerializeField] private bool debugMode = false;
     [SerializeField] private bool logImpactDetails = false;
     [SerializeField] private int maxEventHistory = 50;
 
@@ -295,7 +294,6 @@ public class ImpactManager : MonoBehaviour
         {
             if (Time.time - lastImpactTime > combo.comboTimeWindow)
             {
-                if (debugMode) Debug.Log($"[ImpactManager] Combo ended at {currentCombo}x");
                 currentCombo = 0;
                 currentPitch = effects.minPitch;
             }
@@ -442,9 +440,6 @@ public class ImpactManager : MonoBehaviour
         }
 
         lastImpactTime = Time.time;
-        
-        if (debugMode && currentCombo > 1)
-            Debug.Log($"[ImpactManager] Combo: {currentCombo}x");
     }
 
     private Vector3 CalculateImpactDirection(Vector3 pos1, Vector3 pos2)
@@ -514,7 +509,6 @@ public class ImpactManager : MonoBehaviour
             force *= randomness.glancingBlowMultiplier;
             hitInfo.wasGlancing = true;
             glancingBlows++;
-            if (debugMode) Debug.Log($"[ImpactManager] Glancing blow... ({attacker.getBeyName} - {materialGlanceChance:P2} chance)");
         }
 
         // Apply knockback curve
@@ -541,8 +535,8 @@ public class ImpactManager : MonoBehaviour
 
         totalDamageDealt += finalDamage;
 
-        // Apply damage
-        float remainingShield = defender.TakeDamage(finalDamage);
+        // Apply damage and track attacker for battle stats
+        float remainingShield = defender.TakeDamage(finalDamage, attacker);
         if (remainingShield < 0f)
         {
             SoundManager.PlaySound(SoundType.BeyShieldBreak, null, effects.baseVolume);
@@ -582,11 +576,6 @@ public class ImpactManager : MonoBehaviour
         // Clamp upward velocity so beys don't fly off
         ApplyClampedVerticalForce(rb1, verticalForce1);
         ApplyClampedVerticalForce(rb2, verticalForce2);
-        
-        if (debugMode && (verticalForce1 > 0f || verticalForce2 > 0f))
-        {
-            Debug.Log($"[ImpactManager] Vertical Impact - Bey1: {verticalForce1:F2}, Bey2: {verticalForce2:F2} ({intensity})");
-        }
     }
     
     private float CalculateVerticalImpactForce(Rigidbody rb, BeyMovement bey, float horizontalForce, ImpactIntensity intensity)

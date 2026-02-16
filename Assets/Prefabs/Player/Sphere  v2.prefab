@@ -15060,14 +15060,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 97ac483b6c6fad747a8914bb11f468ab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  coins: 100
-  points: 0
-  winner: 0
   beyName: DefaultBey
   isAI: 0
   shieldBar: 50
-  shieldRegenRate: 30
-  shieldRegenDelay: 1
+  shieldRegenRate: 50
+  shieldRegenDelay: 1.5
   visualSpin: 9000
   initialSpin: 2000
   spinToMoveSpeedRatio: 0.15

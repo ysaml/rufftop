@@ -48,6 +48,9 @@ public class GameManager : MonoBehaviour
     public bool IsChecking => isChecking;
     public bool HasWinner => hasWinner;
     public PlayerSpawnManager PlayerSpawnManager => playerSpawnManager;
+
+    /// <summary>Called by GameModeManager to set winner state externally.</summary>
+    public void SetHasWinner(bool value) => hasWinner = value;
     #endregion
 
     #region Serialized Fields
@@ -388,6 +391,13 @@ public class GameManager : MonoBehaviour
         if (bladeManager != null) bladeManager.StartFall();
         isChecking = false; 
         hasWinner = false;
+
+        // Initialize GameModeManager with all active players
+        if (GameModeManager.Instance != null)
+        {
+            List<PlayerSelectUI> activePlayers = playerSpawnManager.GetAllActivePlayerSelectUIs();
+            GameModeManager.Instance.Initialize(activePlayers);
+        }
     }
     #endregion
     public void ReturnToMainMenu()
@@ -397,6 +407,10 @@ public class GameManager : MonoBehaviour
         countDownImage.gameObject.SetActive(false);
         hasWinner = false;
         isChecking = false;
+
+        // Clean up game mode manager
+        if (GameModeManager.Instance != null)
+            GameModeManager.Instance.Cleanup();
         
         // Reset managers and UI
         if (abilityUI != null) abilityUI.DeactivateBeyUI();
@@ -436,7 +450,25 @@ public class GameManager : MonoBehaviour
     public void CheckForWinner()
     {
         if (hasWinner) return;
-        
+
+        // If GameModeManager is active, it handles win detection for Stock/Timed modes
+        if (GameModeManager.Instance != null && GameModeManager.Instance.IsMatchActive)
+        {
+            // GameModeManager handles this via OnPlayerDied — 
+            // only do a fallback check for Stock mode (last standing)
+            if (GameModeManager.Instance.CurrentMode == BattleMode.Stock)
+            {
+                // Stock mode winner check is done inside GameModeManager.OnPlayerDied
+                return;
+            }
+            else if (GameModeManager.Instance.CurrentMode == BattleMode.Timed)
+            {
+                // Timed mode — don't check for traditional winner, timer handles it
+                return;
+            }
+        }
+
+        // Fallback: original last-standing check (for modes without GameModeManager)
         List<PlayerSelectUI> playerSelectUIs = playerSpawnManager?.GetAllPlayerSelectUIs();
         if (playerSelectUIs == null || playerSelectUIs.Count == 0) return;
         
@@ -456,7 +488,7 @@ public class GameManager : MonoBehaviour
         if (activePlayers == 1 && lastStanding != null)
         {
             hasWinner = true;
-            lastStanding.Winner();
+            // lastStanding.Winner();
             SoundManager.PlaySound(SoundType.GameWinner, null, 0.7f);
             AdvancedCameraController.Instance.TriggerVictory(lastStanding.transform);
             InGameLogger.Instance.LogSuccess($"{lastStanding.getBeyName} WINS! #rainbow#Victory!#/rainbow#");
@@ -485,6 +517,10 @@ public class GameManager : MonoBehaviour
         // Reset game state
         hasWinner = false;
         isChecking = false;
+
+        // Clean up game mode manager
+        if (GameModeManager.Instance != null)
+            GameModeManager.Instance.Cleanup();
         
         // Reset managers and UI
         playerSpawnManager.EnableJoining();

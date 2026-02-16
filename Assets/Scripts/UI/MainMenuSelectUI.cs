@@ -32,6 +32,9 @@ public class MainMenuSelectUI : MonoBehaviour
     [SerializeField] private Toggle vsyncToggle;
     [SerializeField] private AudioMixer audioMixer;
     
+    [Header("Game Mode Selection")]
+    [SerializeField] private GameModeSelectUI gameModeSelectUI;
+
     [Header("Settings")]
     [SerializeField] private float inputDeadzone = 0.5f;
     [SerializeField] private float shakeDuration = 0.2f;
@@ -433,6 +436,14 @@ public class MainMenuSelectUI : MonoBehaviour
         if (!context.performed && !context.canceled) return;
 
         Vector2 v = context.ReadValue<Vector2>();
+
+        // Forward to mode select UI if it's active
+        if (isModeSelectActive)
+        {
+            ForwardNavigateToModeSelect(v);
+            return;
+        }
+
         MoveCursor(v);
     }
 
@@ -567,6 +578,13 @@ public class MainMenuSelectUI : MonoBehaviour
 
         // Only process move input on relevant phases to avoid reacting on every callback phase.
         if (!context.performed && !context.canceled) return;
+
+        // Forward to mode select UI if it's active
+        if (isModeSelectActive)
+        {
+            ForwardConfirmToModeSelect();
+            return;
+        }
         var selectedOption = enabledOptions[currentSelection];
         
         // For toggle settings, toggle on select
@@ -600,6 +618,13 @@ public class MainMenuSelectUI : MonoBehaviour
 
         // Only process on performed phase (button press)
         if (!context.performed) return;
+
+        // Forward to mode select UI if it's active
+        if (isModeSelectActive)
+        {
+            ForwardCancelToModeSelect();
+            return;
+        }
     
         // Handle back navigation in submenus
         if (isInSubmenu)
@@ -622,29 +647,29 @@ public class MainMenuSelectUI : MonoBehaviour
         var startGameOption = menuOptions.Find(option => option.action == MenuAction.StartGame);
         if (startGameOption != null)
         {
-            // startGameOption.hasSubmenu = true;
-            // startGameOption.submenuOptions.Clear();
+            startGameOption.hasSubmenu = true;
+            startGameOption.submenuOptions.Clear();
             
-            // startGameOption.submenuOptions.Add(new MenuOption
-            // {
-            //     optionName = "Single Player",
-            //     action = MenuAction.SinglePlayer,
-            //     enabled = true
-            // });
+            startGameOption.submenuOptions.Add(new MenuOption
+            {
+                optionName = "Single Player",
+                action = MenuAction.SinglePlayer,
+                enabled = true
+            });
             
-            // startGameOption.submenuOptions.Add(new MenuOption
-            // {
-            //     optionName = "Local Multiplayer",
-            //     action = MenuAction.LocalMultiplayer,
-            //     enabled = true
-            // });
+            startGameOption.submenuOptions.Add(new MenuOption
+            {
+                optionName = "Local Multiplayer",
+                action = MenuAction.LocalMultiplayer,
+                enabled = true
+            });
             
-            // startGameOption.submenuOptions.Add(new MenuOption
-            // {
-            //     optionName = "Online Multiplayer",
-            //     action = MenuAction.OnlineMultiplayer,
-            //     enabled = true
-            // });
+            startGameOption.submenuOptions.Add(new MenuOption
+            {
+                optionName = "Online Multiplayer",
+                action = MenuAction.OnlineMultiplayer,
+                enabled = true
+            });
             
             startGameOption.submenuOptions.Add(new MenuOption
             {
@@ -1159,47 +1184,53 @@ public class MainMenuSelectUI : MonoBehaviour
 
     private void StartGame()
     {
-        if (GameManager.Instance != null)
+        if (GameManager.Instance == null)
+        {
+            Debug.LogError("GameManager instance not found!");
+            return;
+        }
+
+        // Show mode select before starting — defaults to single player
+        Register.CurrentGameMode = GameMode.SinglePlayer;
+        ShowModeSelect(() =>
         {
             GameManager.Instance.StartSinglePlayer();
             MainMenuController.Instance.HideMainMenu();
-        }
-        else
-        {
-            Debug.LogError("GameManager instance not found!");
-        }
+        });
     }
 
     private void StartSinglePlayer()
     {
         Debug.Log("Starting Single Player game...");
-        if (GameManager.Instance != null)
-        {
-            // Set game mode to single player
-            Register.CurrentGameMode = GameMode.SinglePlayer;   
-            GameManager.Instance.StartSinglePlayer();
-            MainMenuController.Instance.HideMainMenu();
-        }
-        else
+        if (GameManager.Instance == null)
         {
             Debug.LogError("GameManager instance not found!");
+            return;
         }
+
+        Register.CurrentGameMode = GameMode.SinglePlayer;
+        ShowModeSelect(() =>
+        {
+            GameManager.Instance.StartSinglePlayer();
+            MainMenuController.Instance.HideMainMenu();
+        });
     }
 
     private void StartLocalMultiplayer()
     {
         Debug.Log("Starting Local Multiplayer game...");
-        if (GameManager.Instance != null)
-        {
-            // Set game mode to local multiplayer
-            Register.CurrentGameMode = GameMode.LocalMultiplayer;
-            GameManager.Instance.StartLocalMultiplayer();
-            MainMenuController.Instance.HideMainMenu();
-        }
-        else
+        if (GameManager.Instance == null)
         {
             Debug.LogError("GameManager instance not found!");
+            return;
         }
+
+        Register.CurrentGameMode = GameMode.LocalMultiplayer;
+        ShowModeSelect(() =>
+        {
+            GameManager.Instance.StartLocalMultiplayer();
+            MainMenuController.Instance.HideMainMenu();
+        });
     }
 
     private void StartOnlineMultiplayer()
@@ -1210,6 +1241,68 @@ public class MainMenuSelectUI : MonoBehaviour
         // For now, just show a message
         Debug.Log("Online multiplayer not implemented yet!");
     }
+
+    #region Game Mode Selection
+    private bool isModeSelectActive = false;
+
+    /// <summary>
+    /// Opens the GameModeSelectUI overlay. On confirm, invokes the callback to start the actual game.
+    /// On cancel, returns to the current menu.
+    /// </summary>
+    private void ShowModeSelect(System.Action onConfirm)
+    {
+        if (gameModeSelectUI == null)
+        {
+            Debug.LogWarning("MainMenuSelectUI: GameModeSelectUI reference is missing — skipping mode select.");
+            onConfirm?.Invoke();
+            return;
+        }
+
+        isModeSelectActive = true;
+        gameModeSelectUI.Show(
+            onConfirmCallback: () =>
+            {
+                isModeSelectActive = false;
+                onConfirm?.Invoke();
+            },
+            onCancelCallback: () =>
+            {
+                isModeSelectActive = false;
+                // Return to menu — no action needed, menu is still visible
+            }
+        );
+    }
+
+    /// <summary>Forward navigation input to mode select UI if active.</summary>
+    public void ForwardNavigateToModeSelect(Vector2 input)
+    {
+        if (isModeSelectActive && gameModeSelectUI != null)
+        {
+            gameModeSelectUI.Navigate(input);
+        }
+    }
+
+    /// <summary>Forward confirm input to mode select UI if active.</summary>
+    public void ForwardConfirmToModeSelect()
+    {
+        if (isModeSelectActive && gameModeSelectUI != null)
+        {
+            gameModeSelectUI.Confirm();
+        }
+    }
+
+    /// <summary>Forward cancel input to mode select UI if active.</summary>
+    public void ForwardCancelToModeSelect()
+    {
+        if (isModeSelectActive && gameModeSelectUI != null)
+        {
+            gameModeSelectUI.Cancel();
+        }
+    }
+
+    /// <summary>Whether the mode select overlay is currently active.</summary>
+    public bool IsModeSelectActive => isModeSelectActive;
+    #endregion
 
     private void OpenSettings()
     {

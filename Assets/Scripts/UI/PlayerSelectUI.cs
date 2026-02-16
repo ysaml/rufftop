@@ -165,6 +165,23 @@ public class PlayerSelectUI : MonoBehaviour
     public bool isLinked = false;
     private bool isAI = false;
     public bool isAIPlayer => isAI;
+
+    // Player ID for global data access ("P1", "P2", "P3", "P4")
+    private string playerId;
+    public string GetPlayerId => playerId;
+
+    /// <summary>Set the player ID and initialize their global data entry.</summary>
+    public void SetPlayerId(string id)
+    {
+        playerId = id;
+        // Ensure player data entry exists in Register
+        if (!string.IsNullOrEmpty(playerId) && !Register.HasPlayer(playerId))
+            Register.InitPlayer(playerId);
+    }
+
+    /// <summary>Shortcut to this player's global data. Returns null-safe default if no ID set.</summary>
+    private PlayerData PlayerData => Register.GetPlayerData(playerId);
+
     public void SetIsAI(bool ai)
     {
         if(ai) {
@@ -310,10 +327,10 @@ public class PlayerSelectUI : MonoBehaviour
     {
         if (mainBey == null) return;
         
-        int targetPoints = mainBey.getPoints;
+        int targetPoints = PlayerData.Points;
         StringBuilder sb = new();
         // clear headline first
-        if(mainBey.IsWinner)
+        if(PlayerData.IsWinner)
         {
             sb.AppendLine($"winner! {targetPoints-1}+(1) points");
             headlineController.ShowWinner(sb.ToString());
@@ -329,7 +346,7 @@ public class PlayerSelectUI : MonoBehaviour
     {
         if (mainBey == null) return;
         
-        int targetCoins = mainBey.getCoins;
+        int targetCoins = PlayerData.Coins;
         if (targetCoins == displayedCoins) return;
         
         if (coinsAnimCoroutine != null)
@@ -584,9 +601,9 @@ public class PlayerSelectUI : MonoBehaviour
             yield return new WaitForSecondsRealtime(aiSelectionInterval);
         }
         // if its within the budget buy it
-        if (mainBey != null && mainBey.getCoins >= totalCost)
+        if (mainBey != null && PlayerData.Coins >= totalCost)
         {
-            mainBey.DeductCoins(totalCost);
+            PlayerData.DeductCoins(totalCost);
             // set all the selected parts as bought dynamically
             Crown selectedCrown = GetSelectedPart(SelectionOption.OptionType.Crown, crown);
             Link selectedLink = GetSelectedPart(SelectionOption.OptionType.Link, link);
@@ -607,7 +624,7 @@ public class PlayerSelectUI : MonoBehaviour
     private List<int> CalculateBestValueParts()
     {
         List<int> bestSelections = new();
-        int availableCoins = mainBey != null ? mainBey.getCoins : 0;
+        int availableCoins = mainBey != null ? PlayerData.Coins : 0;
         
         // First pass: Select best value parts without budget constraint (avoiding broken parts)
         List<int> idealSelections = new();
@@ -797,7 +814,7 @@ public class PlayerSelectUI : MonoBehaviour
         float value = totalStats / cost;
         
         // Bonus for parts that are affordable
-        if (mainBey != null && cost <= mainBey.getCoins)
+        if (mainBey != null && cost <= PlayerData.Coins)
         {
             value *= 1.2f; // 20% bonus for affordable parts
         }
@@ -848,7 +865,7 @@ public class PlayerSelectUI : MonoBehaviour
         spinSlider.value = totalSpin;
         resistanceSlider.value = totalResistance;
         
-        if(totalCost > mainBey.getCoins)
+        if(totalCost > PlayerData.Coins)
         {
             totalCostText.color = Color.red;
         }
@@ -1091,9 +1108,9 @@ public class PlayerSelectUI : MonoBehaviour
             {
                 // means it is already bought
             }
-            else if (mainBey != null && mainBey.getCoins >= totalCost)
+            else if (mainBey != null && PlayerData.Coins >= totalCost)
             {
-                mainBey.DeductCoins(totalCost);
+                PlayerData.DeductCoins(totalCost);
                 // set all the selected parts as bought dynamically
                 Crown selectedCrown = GetSelectedPart(SelectionOption.OptionType.Crown, crown);
                 Link selectedLink = GetSelectedPart(SelectionOption.OptionType.Link, link);
@@ -1107,7 +1124,7 @@ public class PlayerSelectUI : MonoBehaviour
                 UpdateCoins();
                 ToastManager.ShowToast(beyNameText.text + " purchased!", ToastType.Success, 3f, ToastPosition.TopLeft);
             }
-            else if (mainBey != null && mainBey.getCoins < totalCost)
+            else if (mainBey != null && PlayerData.Coins < totalCost)
             {
                 SoundManager.PlaySound(SoundType.UIError, null, 0.7f);
                 UpdateFinalInfoText("low coins!");
@@ -1537,6 +1554,10 @@ public class PlayerSelectUI : MonoBehaviour
         selectedBey.transform.localScale = Vector3.one;
         selectedBey.SetBeyName(beyNameText.text);
         selectedBey.Initialize(GetTotalSpin(), GetTotalWeight(), GetTotalResistance(), beyNameText.text, isAI);
+        
+        // Link the bey to this player's global data via player ID
+        if (!string.IsNullOrEmpty(playerId))
+            selectedBey.SetPlayerId(playerId);
         
         // Get selected parts by finding their option indices dynamically
         Crown selectedCrown = GetSelectedPart(SelectionOption.OptionType.Crown, crown);

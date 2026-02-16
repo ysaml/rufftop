@@ -76,6 +76,11 @@ public class PlayerSpawnManager : MonoBehaviour
             selectedUI.enabled = true;
             selectedUI.SetIsAI(false);
 
+            // Assign player ID based on slot position (P1, P2, P3, P4)
+            int slotIndex = playerSelectUIs.IndexOf(selectedUI);
+            string playerId = $"P{slotIndex + 1}";
+            selectedUI.SetPlayerId(playerId);
+
             // Use TryGetComponent to avoid creating temporary allocations from GetComponent
             if (playerInput.TryGetComponent<PlayerSelectController>(out var controller))
             {
@@ -193,6 +198,11 @@ public class PlayerSpawnManager : MonoBehaviour
                 ui.SetIsAI(true);
                 ui.enabled = true;
                 ui.SetReady(true);
+
+                // Assign player ID based on slot position
+                string playerId = $"P{i + 1}";
+                ui.SetPlayerId(playerId);
+
                 count++;
             }
         }

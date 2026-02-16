@@ -1,5 +1,9 @@
--create arena system
+-create beyblade arena system
 --allow players to select an arena
+--- with different biomes
+--- mushroom biomes - giant mushrooms, spores, and slippery surfaces
+--- jungle biomes - dense foliage, vines, and hidden paths
+--- kelp forest - tangles beyblades
 --design arenas
 -arena maker??
 -rng map???

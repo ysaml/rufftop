@@ -213,7 +213,7 @@ public class AdvancedCameraController : MonoBehaviour
     void LateUpdate()
     {
         // Handle target validation
-        HandleTargetValidation();
+        // HandleTargetValidation();
         
         // Update based on current state
         switch (currentState)
@@ -495,7 +495,7 @@ public class AdvancedCameraController : MonoBehaviour
     {
         if (targets == null || targets.Count == 0)
         {
-            ReturnToIdle();
+            // ReturnToIdle();
             return;
         }
         
@@ -694,10 +694,14 @@ public class AdvancedCameraController : MonoBehaviour
     
     private void UpdateFollowTargets(CameraPreset preset, float zoomMultiplier = 1f)
     {
-        if (targets == null || targets.Count == 0)
+        // if (targets == null || targets.Count == 0)
+        // {
+        //     ReturnToIdle();
+        //     return;
+        // }
+        foreach (var target in targets)
         {
-            ReturnToIdle();
-            return;
+            Debug.Log($"[UpdateFollowTargets] Target: {target.name}");
         }
         
         Vector3 centerPoint = GetCenterPoint();
@@ -1294,8 +1298,15 @@ public class AdvancedCameraController : MonoBehaviour
     /// </summary>
     public void AddTarget(BeyMovement target)
     {
-        if (target == null || targets.Contains(target)) return;
+        Debug.Log($"[AdvancedCameraController] Adding target: {target.name}");
+        if (target == null || targets.Contains(target))
+        {
+            Debug.LogWarning($"[AdvancedCameraController] Attempted to add null or duplicate target: {target?.name}");
+            return;
+        }
+        
         targets.Add(target);
+        Debug.Log($"[AdvancedCameraController] Target added successfully. Total targets: {targets.Count}");
         events.OnTargetChanged?.Invoke(target.transform);
     }
     

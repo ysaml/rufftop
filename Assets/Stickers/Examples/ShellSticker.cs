@@ -19,7 +19,7 @@ public class ShellSticker : OnHitSticker
     }
     public void DecreaseDamage(BeyMovement bey)
     {
-        bey.currentDamageAmount *= damageReducePercent; // Reduce damage by 50%
+        bey.CurrentDamageAmount *= damageReducePercent; // Reduce damage by 50%
     }
 
     public override void Trigger(BeyMovement beyMovement)

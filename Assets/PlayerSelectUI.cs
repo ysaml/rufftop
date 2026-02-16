@@ -851,12 +851,10 @@ public class PlayerSelectUI : MonoBehaviour
         if(totalCost > mainBey.getCoins)
         {
             totalCostText.color = Color.red;
-            headlineController.Show("not enough coins!", Color.red, 1f, HeadlineController.TextEffect.Shake, HeadlineController.BgEffect.Flash);
         }
         else
         {
             totalCostText.color = Color.black;
-            headlineController.Show(mainBey.getPoints + " point" + (mainBey.getPoints != 1 ? "s" : ""), Color.black, 1f, HeadlineController.TextEffect.None, HeadlineController.BgEffect.None);
         }
         totalCostText.text = $"₱{totalCost:0.##}";
         this.totalCost = totalCost;
@@ -1770,7 +1768,7 @@ public class PlayerSelectUI : MonoBehaviour
         string[] rareAffixes = { "X", "MK", "Prime" };
     string GenerateRandomBeyName()
     {
-        const int maxLen = 22;
+        const int maxLen = 19;
         var nameBuilder = new StringBuilder(maxLen);
 
         string Titleize(string s)

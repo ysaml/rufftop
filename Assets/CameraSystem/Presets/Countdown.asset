@@ -21,7 +21,7 @@ MonoBehaviour:
   useSmoothTimeCurve: 1
   smoothTimeStart: 0.73
   smoothTimeEnd: 0.43
-  smoothTimeCurveDuration: 2.82
+  smoothTimeCurveDuration: 3.54
   smoothTimeCurve:
     serializedVersion: 2
     m_Curve:
@@ -50,16 +50,16 @@ MonoBehaviour:
   rotationSpeed: 20
   usePrediction: 0
   predictionTime: 0
-  minZoom: 15
-  maxZoom: 15
+  minZoom: 10
+  maxZoom: 10
   dynamicZoom: 1
   zoomDamping: 0.1
   targetOffsetXMultiplier: 0
   targetOffsetYMultiplier: 0
   enableOrbit: 1
   orbitSpeed: 60
-  orbitRadius: 25
-  orbitHeight: 15
+  orbitRadius: 20
+  orbitHeight: 20
   orbitBobbing: 0
   bobAmplitude: 0
   bobFrequency: 0

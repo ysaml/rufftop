@@ -39561,37 +39561,6 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 639602343}
   m_CullTransparentMesh: 1
---- !u!1 &641234191
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 641234192}
-  m_Layer: 0
-  m_Name: Sticker Shop Manager
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &641234192
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 641234191}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &642237837
 GameObject:
   m_ObjectHideFlags: 0
@@ -46362,6 +46331,22 @@ MonoBehaviour:
     lightThreshold: 1100
     normalThreshold: 1600
     heavyThreshold: 2150
+  verticalImpact:
+    enableVerticalImpact: 1
+    baseUpwardForce: 10
+    scaleWithImpactForce: 1
+    impactForceToVerticalRatio: 0.8
+    scaleWithSpin: 0
+    spinToVerticalRatio: 0.002
+    scaleWithIntensity: 1
+    lightIntensityMult: 0.5
+    normalIntensityMult: 1
+    heavyIntensityMult: 1.5
+    criticalIntensityMult: 2.5
+    maxVerticalForce: 15
+    maxUpwardVelocity: 8
+    enableRandomVariation: 1
+    randomVariation: 0.15
   physics:
     enableBounce: 1
     bounceCoefficient: 1
@@ -71046,6 +71031,53 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: -20, y: -20}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1 &1072524246
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1072524247}
+  - component: {fileID: 1072524248}
+  m_Layer: 0
+  m_Name: GravityManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1072524247
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1072524246}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1965664739}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1072524248
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1072524246}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 71b38c4fb08b5de4eb973bef151af996, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GravityManager
+  gravityDirection: {x: 0, y: -1, z: 0}
+  gravityStrength: 250
+  useCustomGravity: 1
 --- !u!1 &1100377725
 GameObject:
   m_ObjectHideFlags: 0
@@ -139168,7 +139200,7 @@ MonoBehaviour:
   bladeManager: {fileID: 30756385}
   playerSpawnManager: {fileID: 902504552}
   abilityUI: {fileID: 1626393467}
-  defaultTimeScale: 1.5
+  defaultTimeScale: 1
   countdownText: {fileID: 516002931}
   countDownImage: {fileID: 1292316170}
   mainPlayerSelectUI: {fileID: 1038818017}
@@ -139184,7 +139216,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 1072524247}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1966406767
@@ -148462,7 +148495,7 @@ MeshCollider:
   m_Material: {fileID: 13400000, guid: b396ffb0416a47f4590a977343c27b4d, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
-    m_Bits: 64
+    m_Bits: 4294967295
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -148939,7 +148972,6 @@ SceneRoots:
   - {fileID: 330585546}
   - {fileID: 1803537168}
   - {fileID: 239731587}
-  - {fileID: 641234192}
   - {fileID: 1902370030}
   - {fileID: 902504551}
   - {fileID: 1456162974}

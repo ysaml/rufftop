@@ -12,6 +12,9 @@ EditorBuildSettings:
     path: Assets/Scenes/Main Menu.unity
     guid: a05f0e4ed2ad43f40bd0f3462ce9da82
   m_configObjects:
+    com.unity.adaptivePerformance.basic.provider_settings: {fileID: 11400000, guid: d6631ddb896a3194b8e7e3f3d271a508, type: 2}
+    com.unity.adaptiveperformance.loader_settings: {fileID: 11400000, guid: e43c69ba3e00e474c93b42832e095e79, type: 2}
+    com.unity.adaptiveperformance.simulator.provider_settings: {fileID: 11400000, guid: c08cb5ead6881fa4eb2bb51d8a59e4b3, type: 2}
     com.unity.input.settings: {fileID: 11400000, guid: c74a049ca2340eb4ba13f59065ca8caa, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 49be60b503dc4f44d9cae29172c2de4e, type: 3}
   m_UseUCBPForAssetBundles: 0

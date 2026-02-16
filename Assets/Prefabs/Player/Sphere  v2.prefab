@@ -15008,8 +15008,8 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 1, z: 0}
-  m_LocalScale: {x: 0.5, y: 0.5, z: 0.5}
-  m_ConstrainProportionsScale: 0
+  m_LocalScale: {x: 0.8, y: 0.8, z: 0.8}
+  m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 6865750419063924670}
   - {fileID: 270051180053664410}
@@ -15029,9 +15029,9 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8029420695419240165}
   serializedVersion: 5
-  m_Mass: 5
+  m_Mass: 4
   m_LinearDamping: 0.1
-  m_AngularDamping: 0.1
+  m_AngularDamping: 0
   m_CenterOfMass: {x: 0, y: 0, z: 0}
   m_InertiaTensor: {x: 1, y: 1, z: 1}
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
@@ -15043,7 +15043,7 @@ Rigidbody:
     m_Bits: 0
   m_ImplicitCom: 1
   m_ImplicitTensor: 1
-  m_UseGravity: 1
+  m_UseGravity: 0
   m_IsKinematic: 0
   m_Interpolate: 0
   m_Constraints: 0
@@ -15068,7 +15068,7 @@ MonoBehaviour:
   shieldBar: 50
   shieldRegenRate: 30
   shieldRegenDelay: 1
-  visualSpin: 1200
+  visualSpin: 9000
   initialSpin: 2000
   spinToMoveSpeedRatio: 0.15
   visualTransform: {fileID: 270051180053664410}
@@ -15083,16 +15083,16 @@ MonoBehaviour:
   shieldObject: {fileID: 8571761660277850167}
   dashEffect: {fileID: 25062906501007893}
   shieldEffect: {fileID: 3460342259994887711}
-  dashForce: 130
-  moveSpeed: 60
-  maxMoveSpeed: 150
-  moveAcceleration: 90
-  directionLerpSpeed: 45
+  dashForce: 170
+  moveSpeed: 150
+  maxMoveSpeed: 200
+  moveAcceleration: 180
+  directionLerpSpeed: 60
   initialShieldCooldown: 2
   initialDashCooldown: 1.5
   directionIndicator: {fileID: 2031343635405789987}
   inputBufferTime: 0.37
-  recoveryDuration: 1
+  recoveryDuration: 0.5
   recoveryEffectivenessReduction: 0.8
   recoveryTurnSpeedReduction: 0.5
   onDash:
@@ -15110,15 +15110,15 @@ MonoBehaviour:
   surfaceMask:
     serializedVersion: 2
     m_Bits: 128
-  surfaceRayDistance: 2
+  surfaceRayDistance: 3
   alignSpeed: 20
-  alignRayOffset: 0.5
+  alignRayOffset: 0.2
   objectsToAddColliders:
   - {fileID: 8001300865936765531}
   selfRigidbody: {fileID: 8614801025781966561}
   smokeTrailPrefab: {fileID: 7778630935114561253}
   aggregatedMaterialData: {fileID: 0}
-  currentDamageAmount: 0
+  useCustomGravity: 1
 --- !u!135 &7967391089866565415
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -15152,28 +15152,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7f8e3d2c4b5a6e9f8a7b6c5d4e3f2a1b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  isRandom: 0
-  personality: 1
-  aiDifficulty: 3
-  reactionTime: 0.3
-  decisionUpdateInterval: 0.5
-  movementSmoothness: 0.7
-  directionChangeDelay: 0.2
-  targetUpdateRadius: 2
-  aggressiveRange: 4
-  defensiveRange: 7
-  shieldHealthThreshold: 0.4
-  criticalHealthThreshold: 0.2
-  arenaRadius: 1
-  safeZoneRadius: 1
-  dangerZoneRadius: 1
-  boundaryAvoidanceStrength: 6
-  centerPullStrength: 5
-  dashCooldownBuffer: 0.5
-  shieldCooldownBuffer: 0.5
-  dashChanceWhenClose: 0.7
-  shieldChanceWhenHit: 0.3
-  showDebugGizmos: 0
+  randomizeOnReset: 0
+  personality: 0
+  difficulty: 2
+  arenaRadius: 2
+  safeZoneFraction: 0.75
+  dangerZoneFraction: 0.9
+  showGizmos: 0
 --- !u!1 &8171133157429488367
 GameObject:
   m_ObjectHideFlags: 0

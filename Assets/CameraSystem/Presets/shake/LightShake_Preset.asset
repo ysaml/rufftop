@@ -15,7 +15,7 @@ MonoBehaviour:
   duration: 0.1
   positionMagnitude: 0.4
   rotationMagnitude: 1
-  frequency: 12
+  frequency: 13
   decayCurve:
     serializedVersion: 2
     m_Curve:

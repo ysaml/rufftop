@@ -40,7 +40,7 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  directionalShake: 0
+  directionalShake: 1
   directionalInfluence: 0.5
   scaleByVelocity: 0
   velocityScale: 0.1

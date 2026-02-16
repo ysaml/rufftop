@@ -111,6 +111,7 @@ public class ArenaGenerator : MonoBehaviour
     public WeatherType CurrentWeather => currentWeather;
     public int CurrentPresetIndex => currentPresetIndex;
     public int TotalPresets => arenaPresets.Count;
+    public float CurrentArenaScale => arenaScale;
     #endregion
 
     #region Unity Lifecycle

@@ -340,7 +340,6 @@ public class InGameUIController : MonoBehaviour
         hasReachedZero = false;
 
         OnSequenceStart?.Invoke();
-        Debug.Log("Cinematic sequence started");
 
         // Animate bars in
         yield return AnimateBarsRoutine(true);

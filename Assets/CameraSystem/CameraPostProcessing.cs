@@ -103,8 +103,6 @@ public class CameraPostProcessing : MonoBehaviour
             }
         }
         
-        Debug.Log("CameraPostProcessing: Shake started, applying impact effects immediately.");
-        
         // Set target values
         targetChromaticAberration = chromaticAberrationIntensity;
         targetVignette = vignetteIntensity;

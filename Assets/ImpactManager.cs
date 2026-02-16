@@ -128,6 +128,48 @@ public class ImpactManager : MonoBehaviour
     }
 
     [Serializable]
+    public class VerticalImpactSettings
+    {
+        [Tooltip("Enable upward force on impact")]
+        public bool enableVerticalImpact = true;
+        
+        [Header("Base Vertical Force")]
+        [Tooltip("Constant upward force applied on every impact")]
+        [Range(0f, 30f)] public float baseUpwardForce = 3f;
+        
+        [Header("Force Scaling")]
+        [Tooltip("Scale vertical force based on horizontal impact force")]
+        public bool scaleWithImpactForce = true;
+        [Range(0f, 1f), Tooltip("How much horizontal impact force contributes to vertical force")]
+        public float impactForceToVerticalRatio = 0.2f;
+        
+        [Tooltip("Scale vertical force based on spin speed")]
+        public bool scaleWithSpin = false;
+        [Range(0f, 0.01f), Tooltip("Spin-to-vertical-force multiplier")]
+        public float spinToVerticalRatio = 0.002f;
+        
+        [Header("Intensity Scaling")]
+        [Tooltip("Multiply vertical force based on impact intensity")]
+        public bool scaleWithIntensity = true;
+        [Range(0.5f, 2f)] public float lightIntensityMult = 0.5f;
+        [Range(0.5f, 3f)] public float normalIntensityMult = 1f;
+        [Range(1f, 5f)] public float heavyIntensityMult = 1.5f;
+        [Range(1f, 8f)] public float criticalIntensityMult = 2.5f;
+        
+        [Header("Limits")]
+        [Range(0f, 50f), Tooltip("Maximum vertical force that can be applied")]
+        public float maxVerticalForce = 15f;
+        [Range(0f, 10f), Tooltip("Maximum upward velocity a bey can have from impacts")]
+        public float maxUpwardVelocity = 8f;
+        
+        [Header("Randomness")]
+        [Tooltip("Add random variation to vertical force")]
+        public bool enableRandomVariation = true;
+        [Range(0f, 0.5f), Tooltip("Random variation range (0-50%)")]
+        public float randomVariation = 0.15f;
+    }
+
+    [Serializable]
     public class AdvancedPhysicsSettings
     {
         [Header("Bounce")]
@@ -185,6 +227,9 @@ public class ImpactManager : MonoBehaviour
     [Header("═══ EFFECTS ═══")]
     [SerializeField] private EffectsSettings effects = new EffectsSettings();
 
+    [Header("═══ VERTICAL IMPACT ═══")]
+    [SerializeField] private VerticalImpactSettings verticalImpact = new VerticalImpactSettings();
+
     [Header("═══ ADVANCED PHYSICS ═══")]
     [SerializeField] private AdvancedPhysicsSettings physics = new AdvancedPhysicsSettings();
 
@@ -224,6 +269,7 @@ public class ImpactManager : MonoBehaviour
     public RandomnessSettings Randomness => randomness;
     public ComboSettings Combo => combo;
     public EffectsSettings Effects => effects;
+    public VerticalImpactSettings VerticalImpact => verticalImpact;
     public AdvancedPhysicsSettings Physics => physics;
 
     #endregion
@@ -298,15 +344,17 @@ public class ImpactManager : MonoBehaviour
         // Apply forces with physics settings
         ApplyImpactForces(rb1, rb2, impactDirection, force1ToBey2, force2ToBey1);
 
-        // Apply vertical boost
-        ApplyVerticalBoost(rb1, rb2);
+        // Determine impact intensity
+        float maxForce = Mathf.Max(force1ToBey2, force2ToBey1);
+        ImpactIntensity verticalIntensity = DetermineIntensity(maxForce);
+
+        // Apply vertical impact force
+        ApplyVerticalImpact(rb1, rb2, bey1, bey2, force2ToBey1, force1ToBey2, verticalIntensity);
 
         // Transfer spin
         TransferSpin(bey1, bey2);
 
-        // Determine impact intensity
-        float maxForce = Mathf.Max(force1ToBey2, force2ToBey1);
-        ImpactIntensity intensity = DetermineIntensity(maxForce);
+        ImpactIntensity intensity = verticalIntensity;
 
         // Apply effects based on intensity
         ApplyEffects(bey1.transform, intensity, maxForce, hitInfo1.wasCritical || hitInfo2.wasCritical);
@@ -459,7 +507,6 @@ public class ImpactManager : MonoBehaviour
             force *= randomness.criticalHitMultiplier;
             hitInfo.wasCritical = true;
             criticalHits++;
-            if (debugMode) Debug.Log($"[ImpactManager] CRITICAL HIT! ({attacker.getBeyName} - {materialCriticalChance:P2} chance)");
         }
         // Check for glancing blow using material data (only if not critical)
         else if (randomness.enableGlancingBlows && Random.value < materialGlanceChance)
@@ -525,24 +572,83 @@ public class ImpactManager : MonoBehaviour
         }
     }
 
-    private void ApplyVerticalBoost(Rigidbody rb1, Rigidbody rb2)
+    private void ApplyVerticalImpact(Rigidbody rb1, Rigidbody rb2, BeyMovement bey1, BeyMovement bey2, float forceOnBey1, float forceOnBey2, ImpactIntensity intensity)
     {
-        ImpactProfile profile = ActiveProfile ?? new ImpactProfile();
+        if (!verticalImpact.enableVerticalImpact) return;
         
-        float boost1 = CalculateVerticalBoost(rb1, profile.verticalBoostFactor);
-        float boost2 = CalculateVerticalBoost(rb2, profile.verticalBoostFactor);
-
-        rb1.linearVelocity += Vector3.up * boost1;
-        rb2.linearVelocity += Vector3.up * boost2;
+        float verticalForce1 = CalculateVerticalImpactForce(rb1, bey1, forceOnBey1, intensity);
+        float verticalForce2 = CalculateVerticalImpactForce(rb2, bey2, forceOnBey2, intensity);
+        
+        // Clamp upward velocity so beys don't fly off
+        ApplyClampedVerticalForce(rb1, verticalForce1);
+        ApplyClampedVerticalForce(rb2, verticalForce2);
+        
+        if (debugMode && (verticalForce1 > 0f || verticalForce2 > 0f))
+        {
+            Debug.Log($"[ImpactManager] Vertical Impact - Bey1: {verticalForce1:F2}, Bey2: {verticalForce2:F2} ({intensity})");
+        }
     }
-
-    private float CalculateVerticalBoost(Rigidbody rb, float factor)
+    
+    private float CalculateVerticalImpactForce(Rigidbody rb, BeyMovement bey, float horizontalForce, ImpactIntensity intensity)
     {
+        // Start with base upward force
+        float force = verticalImpact.baseUpwardForce;
+        
+        // Scale with horizontal impact force
+        if (verticalImpact.scaleWithImpactForce)
+        {
+            force += horizontalForce * verticalImpact.impactForceToVerticalRatio;
+        }
+        
+        // Scale with spin speed
+        if (verticalImpact.scaleWithSpin && bey != null)
+        {
+            force += bey.getCurrentSpin * verticalImpact.spinToVerticalRatio;
+        }
+        
+        // Apply intensity multiplier
+        if (verticalImpact.scaleWithIntensity)
+        {
+            float intensityMult = intensity switch
+            {
+                ImpactIntensity.Light => verticalImpact.lightIntensityMult,
+                ImpactIntensity.Normal => verticalImpact.normalIntensityMult,
+                ImpactIntensity.Heavy => verticalImpact.heavyIntensityMult,
+                ImpactIntensity.Critical => verticalImpact.criticalIntensityMult,
+                _ => 1f
+            };
+            force *= intensityMult;
+        }
+        
+        // Apply legacy vertical boost factor from profile
+        ImpactProfile profile = ActiveProfile ?? new ImpactProfile();
         if (rb.linearVelocity.y < 0)
         {
-            return Mathf.Abs(rb.linearVelocity.y) * factor;
+            force += Mathf.Abs(rb.linearVelocity.y) * profile.verticalBoostFactor;
         }
-        return 0f;
+        
+        // Apply random variation
+        if (verticalImpact.enableRandomVariation)
+        {
+            float variation = Random.Range(-verticalImpact.randomVariation, verticalImpact.randomVariation);
+            force *= (1f + variation);
+        }
+        
+        // Clamp to max vertical force
+        return Mathf.Clamp(force, 0f, verticalImpact.maxVerticalForce);
+    }
+    
+    private void ApplyClampedVerticalForce(Rigidbody rb, float verticalForce)
+    {
+        if (verticalForce <= 0f) return;
+        
+        float currentUpVelocity = rb.linearVelocity.y;
+        float newUpVelocity = currentUpVelocity + verticalForce;
+        
+        // Clamp so we don't exceed max upward velocity
+        newUpVelocity = Mathf.Min(newUpVelocity, verticalImpact.maxUpwardVelocity);
+        
+        rb.linearVelocity = new Vector3(rb.linearVelocity.x, newUpVelocity, rb.linearVelocity.z);
     }
 
     private void TransferSpin(BeyMovement bey1, BeyMovement bey2)
@@ -719,6 +825,7 @@ public class ImpactManagerEditor : Editor
     private bool showRandomness = true;
     private bool showCombo = true;
     private bool showEffects = true;
+    private bool showVerticalImpact = true;
     private bool showPhysics = true;
     private bool showDebug = true;
     private bool showStatistics = false;
@@ -813,6 +920,10 @@ public class ImpactManagerEditor : Editor
 
         // Effects
         DrawEffectsSection();
+        EditorGUILayout.Space(5);
+
+        // Vertical Impact
+        DrawVerticalImpactSection();
         EditorGUILayout.Space(5);
 
         // Physics
@@ -1133,6 +1244,119 @@ public class ImpactManagerEditor : Editor
             
             EditorGUILayout.EndVertical();
         }
+    }
+
+    private void DrawVerticalImpactSection()
+    {
+        DrawSectionHeader("🚀 VERTICAL IMPACT", ref showVerticalImpact, new Color(0.4f, 0.9f, 1f));
+        
+        if (showVerticalImpact)
+        {
+            EditorGUILayout.BeginVertical(boxStyle);
+            
+            var vi = serializedObject.FindProperty("verticalImpact");
+            
+            EditorGUILayout.PropertyField(vi.FindPropertyRelative("enableVerticalImpact"), new GUIContent("Enable Vertical Impact"));
+            
+            if (manager.VerticalImpact.enableVerticalImpact)
+            {
+                EditorGUILayout.Space(5);
+                
+                // Base Force
+                EditorGUILayout.LabelField("⬆️ Base Upward Force", EditorStyles.boldLabel);
+                EditorGUILayout.PropertyField(vi.FindPropertyRelative("baseUpwardForce"), new GUIContent("Base Force"));
+                
+                EditorGUILayout.Space(5);
+                
+                // Force Scaling
+                EditorGUILayout.LabelField("📐 Force Scaling", EditorStyles.boldLabel);
+                EditorGUILayout.PropertyField(vi.FindPropertyRelative("scaleWithImpactForce"), new GUIContent("Scale With Impact"));
+                if (manager.VerticalImpact.scaleWithImpactForce)
+                {
+                    EditorGUI.indentLevel++;
+                    EditorGUILayout.PropertyField(vi.FindPropertyRelative("impactForceToVerticalRatio"), new GUIContent("Impact → Vertical Ratio"));
+                    EditorGUI.indentLevel--;
+                }
+                
+                EditorGUILayout.PropertyField(vi.FindPropertyRelative("scaleWithSpin"), new GUIContent("Scale With Spin"));
+                if (manager.VerticalImpact.scaleWithSpin)
+                {
+                    EditorGUI.indentLevel++;
+                    EditorGUILayout.PropertyField(vi.FindPropertyRelative("spinToVerticalRatio"), new GUIContent("Spin → Vertical Ratio"));
+                    EditorGUI.indentLevel--;
+                }
+                
+                EditorGUILayout.Space(5);
+                
+                // Intensity Scaling
+                EditorGUILayout.LabelField("💥 Intensity Multipliers", EditorStyles.boldLabel);
+                EditorGUILayout.PropertyField(vi.FindPropertyRelative("scaleWithIntensity"), new GUIContent("Scale With Intensity"));
+                if (manager.VerticalImpact.scaleWithIntensity)
+                {
+                    EditorGUI.indentLevel++;
+                    EditorGUILayout.PropertyField(vi.FindPropertyRelative("lightIntensityMult"), new GUIContent("Light"));
+                    EditorGUILayout.PropertyField(vi.FindPropertyRelative("normalIntensityMult"), new GUIContent("Normal"));
+                    EditorGUILayout.PropertyField(vi.FindPropertyRelative("heavyIntensityMult"), new GUIContent("Heavy"));
+                    EditorGUILayout.PropertyField(vi.FindPropertyRelative("criticalIntensityMult"), new GUIContent("Critical"));
+                    DrawVerticalIntensityPreview();
+                    EditorGUI.indentLevel--;
+                }
+                
+                EditorGUILayout.Space(5);
+                
+                // Limits
+                EditorGUILayout.LabelField("🔒 Limits", EditorStyles.boldLabel);
+                EditorGUILayout.PropertyField(vi.FindPropertyRelative("maxVerticalForce"), new GUIContent("Max Vertical Force"));
+                EditorGUILayout.PropertyField(vi.FindPropertyRelative("maxUpwardVelocity"), new GUIContent("Max Upward Velocity"));
+                
+                EditorGUILayout.Space(5);
+                
+                // Randomness
+                EditorGUILayout.LabelField("🎲 Randomness", EditorStyles.boldLabel);
+                EditorGUILayout.PropertyField(vi.FindPropertyRelative("enableRandomVariation"), new GUIContent("Enable Variation"));
+                if (manager.VerticalImpact.enableRandomVariation)
+                {
+                    EditorGUI.indentLevel++;
+                    EditorGUILayout.PropertyField(vi.FindPropertyRelative("randomVariation"), new GUIContent("Variation %"));
+                    EditorGUI.indentLevel--;
+                }
+            }
+            
+            EditorGUILayout.EndVertical();
+        }
+    }
+
+    private void DrawVerticalIntensityPreview()
+    {
+        EditorGUILayout.Space(3);
+        Rect rect = EditorGUILayout.GetControlRect(false, 25);
+        rect = EditorGUI.IndentedRect(rect);
+        
+        float totalWidth = rect.width;
+        float segWidth = totalWidth / 4f;
+        
+        var vi = manager.VerticalImpact;
+        float maxMult = Mathf.Max(vi.lightIntensityMult, vi.normalIntensityMult, vi.heavyIntensityMult, vi.criticalIntensityMult);
+        
+        // Light
+        float lightH = (vi.lightIntensityMult / maxMult) * rect.height;
+        EditorGUI.DrawRect(new Rect(rect.x, rect.y + rect.height - lightH, segWidth - 2, lightH), new Color(0.5f, 0.8f, 0.5f));
+        GUI.Label(new Rect(rect.x, rect.y + 4, segWidth, 14), $"{vi.lightIntensityMult:F1}x", EditorStyles.centeredGreyMiniLabel);
+        
+        // Normal
+        float normalH = (vi.normalIntensityMult / maxMult) * rect.height;
+        EditorGUI.DrawRect(new Rect(rect.x + segWidth, rect.y + rect.height - normalH, segWidth - 2, normalH), new Color(0.8f, 0.8f, 0.3f));
+        GUI.Label(new Rect(rect.x + segWidth, rect.y + 4, segWidth, 14), $"{vi.normalIntensityMult:F1}x", EditorStyles.centeredGreyMiniLabel);
+        
+        // Heavy
+        float heavyH = (vi.heavyIntensityMult / maxMult) * rect.height;
+        EditorGUI.DrawRect(new Rect(rect.x + segWidth * 2, rect.y + rect.height - heavyH, segWidth - 2, heavyH), new Color(1f, 0.6f, 0.3f));
+        GUI.Label(new Rect(rect.x + segWidth * 2, rect.y + 4, segWidth, 14), $"{vi.heavyIntensityMult:F1}x", EditorStyles.centeredGreyMiniLabel);
+        
+        // Critical
+        float critH = (vi.criticalIntensityMult / maxMult) * rect.height;
+        EditorGUI.DrawRect(new Rect(rect.x + segWidth * 3, rect.y + rect.height - critH, segWidth - 2, critH), new Color(1f, 0.3f, 0.3f));
+        GUI.Label(new Rect(rect.x + segWidth * 3, rect.y + 4, segWidth, 14), $"{vi.criticalIntensityMult:F1}x", EditorStyles.centeredGreyMiniLabel);
     }
 
     private void DrawPhysicsSection()

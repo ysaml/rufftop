@@ -884,9 +884,6 @@ public class AdvancedCameraController : MonoBehaviour
                 isSmoothTimeCurveActive = true;
                 smoothTimeCurveTimer = 0f;
                 smoothTimeCurveStartDistance = distanceToTarget;
-                
-                if (logStateChanges)
-                    Debug.Log($"[Camera] Smooth time curve activated. Distance: {distanceToTarget:F2}");
             }
             else
             {
@@ -910,10 +907,6 @@ public class AdvancedCameraController : MonoBehaviour
         // Check if we should deactivate (close enough to target or curve completed)
         if (distanceToTarget < 0.1f || normalizedTime >= 1f)
         {
-            // Reset for next time
-            if (isSmoothTimeCurveActive && logStateChanges)
-                Debug.Log($"[Camera] Smooth time curve completed. Final smooth time: {currentSmoothTime:F3}");
-            
             isSmoothTimeCurveActive = false;
             smoothTimeCurveTimer = 0f;
         }
@@ -1235,8 +1228,6 @@ public class AdvancedCameraController : MonoBehaviour
     
     private IEnumerator ShakeWithPresetCoroutine(ShakePreset preset, Vector3? direction)
     { 
-        if(logStateChanges)
-            Debug.Log($"[Camera] Shake triggered: {preset.name}");
         isShaking = true;
         events.OnShakeStarted?.Invoke();
         

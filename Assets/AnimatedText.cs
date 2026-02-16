@@ -312,8 +312,6 @@ public class AnimatedText : MonoBehaviour
         hasEffects = ranges.Count > 0;
         effectRanges = ranges;
         
-        Debug.Log($"AnimatedText: Applied {ranges.Count} effect ranges to {cleaned.Length} characters");
-        
         // Debug: Show per-character effects
         if (hasEffects && Debug.isDebugBuild)
         {

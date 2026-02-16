@@ -1,9 +1,12 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics.Tracing;
 using SmallHedge.SoundManager;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
+using Random = UnityEngine.Random;
 public enum BeyState
     {
         Spinning,
@@ -11,7 +14,7 @@ public enum BeyState
         Offline
     }
 [RequireComponent(typeof(Rigidbody))]
-public class BeyMovement : MonoBehaviour
+public class BeyMovement : MonoBehaviour, IGravityAffected
 {
     public BeyState CurrentState { get; private set; } = BeyState.Offline;
 
@@ -167,6 +170,20 @@ public class BeyMovement : MonoBehaviour
 
     private float totalGlanceChance = 0f;
     private bool materialDataDirty = true;
+    
+    [Header("Custom Gravity")]
+    [SerializeField] private bool useCustomGravity = true;
+    private float gravityMultiplier = 1f;
+    private bool isRegisteredWithGravity = false;
+    
+    // IGravityAffected implementation
+    public bool IsDestroyed => this == null || gameObject == null;
+    
+    public void ApplyGravity(Vector3 gravityForce)
+    {
+        if (CurrentState != BeyState.Spinning || selfRigidbody == null) return;
+        selfRigidbody.AddForce(gravityMultiplier * gravityForce, ForceMode.Force);
+    }
 
     void Awake()
     {
@@ -195,6 +212,13 @@ public class BeyMovement : MonoBehaviour
         // intentionally do not start spinning automatically
         // use StartSpin, StartSpinGradual or AddSpin externally to begin spinning
         smokeTrailPrefab.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        
+        // Register with gravity manager if using custom gravity
+        if (useCustomGravity && GravityManager.Instance != null)
+        {
+            GravityManager.Instance.RegisterObject(this);
+            isRegisteredWithGravity = true;
+        }
     }
 
 
@@ -205,6 +229,13 @@ public class BeyMovement : MonoBehaviour
         {
             BeyGroundIndicatorManager.instance.UnregisterBey(this);
         }
+        
+        // Unregister from gravity manager
+        if (isRegisteredWithGravity && GravityManager.Instance != null)
+        {
+            GravityManager.Instance.UnregisterObject(this);
+            isRegisteredWithGravity = false;
+        }
     }
 
     void OnDisable()
@@ -214,6 +245,13 @@ public class BeyMovement : MonoBehaviour
         {
             BeyGroundIndicatorManager.instance.UnregisterBey(this);
         }
+        
+        // Unregister from gravity manager
+        if (isRegisteredWithGravity && GravityManager.Instance != null)
+        {
+            GravityManager.Instance.UnregisterObject(this);
+            isRegisteredWithGravity = false;
+        }
     }
 
     void OnEnable()
@@ -222,6 +260,13 @@ public class BeyMovement : MonoBehaviour
         if (BeyGroundIndicatorManager.instance != null)
         {
             BeyGroundIndicatorManager.instance.RegisterBey(this);
+        }
+        
+        // Re-register with gravity manager if using custom gravity
+        if (useCustomGravity && GravityManager.Instance != null && !isRegisteredWithGravity)
+        {
+            GravityManager.Instance.RegisterObject(this);
+            isRegisteredWithGravity = true;
         }
     }
     public void ResetCoins()
@@ -236,14 +281,21 @@ public class BeyMovement : MonoBehaviour
 
     public void Initialize(float spin, float weight, float resistance, string beyName, bool isAI = false)
     {
-        Debug.Log("Initial Spin: " + spin + ", Weight: " + weight + ", Resistance: " + resistance + ", BeyName: " + beyName + ", isAI: " + isAI);
         initialSpin = spin;
         this.resistance = resistance;
         this.weight = weight;
         this.isAI = isAI;
-
+        gravityMultiplier = Mathf.Lerp(0.5f, 1f, weight / 50f); // Example: heavier beys are less affected by gravity
+        Debug.Log($"Gravity multiplier set to {gravityMultiplier} based on weight {weight}");
         selfRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         selfRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
+        
+        // Register with gravity manager if using custom gravity
+        if (useCustomGravity && GravityManager.Instance != null && !isRegisteredWithGravity)
+        {
+            GravityManager.Instance.RegisterObject(this);
+            isRegisteredWithGravity = true;
+        }
 
         directionIndicator.gameObject.SetActive(true);
         // Add AI controller if this is an AI bey and it doesn't have one
@@ -310,7 +362,6 @@ public class BeyMovement : MonoBehaviour
             sphereCollider.excludeLayers = surfaceMask; // Ensure it doesn't collide with the surface
             // Set the gameObject layer so it only collides with the bey layer
             obj.tag = "Bey";
-            InGameLogger.Instance.Log($"Added SphereCollider with radius {averageRadius:F3} (combined bounds: {combinedBounds.size})");
         }
 
 
@@ -381,8 +432,14 @@ public class BeyMovement : MonoBehaviour
         selfRigidbody.isKinematic = true;
         selfRigidbody.useGravity = false;
         selfRigidbody.interpolation = RigidbodyInterpolation.None;
+        
+        // Unregister from gravity manager when resetting
+        if (isRegisteredWithGravity && GravityManager.Instance != null)
+        {
+            GravityManager.Instance.UnregisterObject(this);
+            isRegisteredWithGravity = false;
+        }
         currentSpin = 0f;
-        visualSpin = 0f;
         visualTransform.localRotation = Quaternion.identity;
         shieldBar = 100f;
         shieldBreakEffect.Stop();
@@ -397,8 +454,6 @@ public class BeyMovement : MonoBehaviour
     void Update()
     {
         if (CurrentState != BeyState.Spinning) return;
-        if (visualTransform == null) visualTransform = transform;
-
         // rotate the visual to show spin around the bey local up (which will be aligned to surface)
         // rotate in world space around the current up vector for consistent visuals on tilted surface
         visualTransform.Rotate(transform.up, visualSpin * Time.deltaTime, Space.World);
@@ -591,17 +646,6 @@ public class BeyMovement : MonoBehaviour
             return;
         }
     }
-    // Public API ----------------------------------------------------
-
-    // start or set spin (degrees/sec)
-    public void StartSpin(float spin)
-    {
-        selfRigidbody.rotation = Quaternion.Euler(Random.rotation.eulerAngles.x, Random.rotation.eulerAngles.y,Random.rotation.eulerAngles.z);
-        currentSpin = spin;
-        CurrentState = BeyState.Spinning;
-        //rb.AddTorque(transform.up * spin, ForceMode.Impulse);
-    }
-
     public void AddSpin(float spin)
     {
         currentSpin += spin;
@@ -612,30 +656,32 @@ public class BeyMovement : MonoBehaviour
     public void StartSpinGradual(float duration)
     {
         CurrentState = BeyState.Spinning;
+        currentSpin = initialSpin;
         if (spinUpCoroutine != null) StopCoroutine(spinUpCoroutine);
-        spinUpCoroutine = StartCoroutine(SpinUpRoutine(initialSpin, duration));
+        spinUpCoroutine = StartCoroutine(VisualSpinUpRoutine(duration));
     }
     public bool IsMaxSpinReached {
         get; private set;
     } = false;
-    IEnumerator SpinUpRoutine(float targetSpin, float duration)
+    IEnumerator VisualSpinUpRoutine(float duration)
     {
         IsMaxSpinReached = false;
-        currentSpin = targetSpin;
-        targetSpin *= 100f;
-        float startVisualSpin = 0f;
+        
+        // Store the target visual spin and set current spin immediately
+        float targetVisualSpin = visualSpin;
         visualSpin = 0f;
 
         float elapsed = 0f;
         while (elapsed < duration)
         {
             elapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(elapsed / duration);
-            visualSpin = Mathf.Lerp(startVisualSpin, targetSpin, t);
+            float t = elapsed / duration; // No need for Clamp01 since elapsed < duration in loop
+            visualSpin = Mathf.Lerp(0f, targetVisualSpin, t);
             yield return null;
         }
+        
         // Ensure final value is exact
-        visualSpin = targetSpin;
+        visualSpin = targetVisualSpin;
         spinUpCoroutine = null;
         IsMaxSpinReached = true;
     }
@@ -716,15 +762,25 @@ public class BeyMovement : MonoBehaviour
         dashEffect.Stop();
     }
 
-    // New: enable gravity on this rigidbody (activates gravity)
+    // New: enable gravity on this rigidbody (activates custom gravity)
     public void ActivateGravity()
     {
         if (selfRigidbody == null) selfRigidbody = GetComponent<Rigidbody>();
         selfRigidbody.isKinematic = false;
-        selfRigidbody.useGravity = true;
+        
+        // Use custom gravity instead of Unity's built-in gravity
+        selfRigidbody.useGravity = !useCustomGravity;
+        
         selfRigidbody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         selfRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
         selfRigidbody.WakeUp();
+        
+        // Register with gravity manager if using custom gravity
+        if (useCustomGravity && GravityManager.Instance != null && !isRegisteredWithGravity)
+        {
+            GravityManager.Instance.RegisterObject(this);
+            isRegisteredWithGravity = true;
+        }
     }
 
 
@@ -750,18 +806,20 @@ public class BeyMovement : MonoBehaviour
     {
         CurrentState = state;
     }
-    public float currentDamageAmount = 0f;
+     public float CurrentDamageAmount{
+        get; set;
+     }
     // Shield and Damage System
     public float TakeDamage(float damageAmount)
     {
         if (CurrentState != BeyState.Spinning) return 0f;
-        currentDamageAmount = damageAmount;
+        CurrentDamageAmount = damageAmount;
 
         onTakeDamage.Invoke(this);
         
         
         // Reduce shield bar
-        shieldBar -= currentDamageAmount / (1f + resistance);
+        shieldBar -= CurrentDamageAmount / (1f + resistance);
         float trueShieldBar = shieldBar;
         shieldBar = Mathf.Max(0f, shieldBar);
         

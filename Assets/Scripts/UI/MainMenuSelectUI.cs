@@ -32,9 +32,6 @@ public class MainMenuSelectUI : MonoBehaviour
     [SerializeField] private Toggle vsyncToggle;
     [SerializeField] private AudioMixer audioMixer;
     
-    [Header("Game Mode Selection")]
-    [SerializeField] private GameModeSelectUI gameModeSelectUI;
-
     [Header("Settings")]
     [SerializeField] private float inputDeadzone = 0.5f;
     [SerializeField] private float shakeDuration = 0.2f;
@@ -78,7 +75,13 @@ public class MainMenuSelectUI : MonoBehaviour
         // Audio settings
         MasterVolume,
         MusicVolume,
-        SFXVolume
+        SFXVolume,
+        // Battle mode settings
+        StockBattle,
+        TimedBattle,
+        StockValue,
+        TimeValue,
+        StartMatch
     }
     #endregion
 
@@ -98,6 +101,11 @@ public class MainMenuSelectUI : MonoBehaviour
     private Resolution[] availableResolutions;
     private int currentResolutionIndex = 0;
     private bool isInSettingsPanel = false;
+
+    // Battle mode selection
+    private System.Action pendingGameStartAction;
+    private int pendingStockCount = 3;
+    private int pendingTimeDuration = 120;
     private int currentSettingIndex = 0;
     private SettingsType currentSettingsType = SettingsType.None;
     
@@ -415,7 +423,7 @@ public class MainMenuSelectUI : MonoBehaviour
     {
         if (linkedPlayer != null)
         {
-            Debug.Log($"MainMenuSelectUI: Player {linkedPlayer.playerIndex} unlinked from main menu");
+            // Debug.Log($"MainMenuSelectUI: Player {linkedPlayer.playerIndex} unlinked from main menu");
             linkedPlayer = null;
         }
     }
@@ -436,13 +444,6 @@ public class MainMenuSelectUI : MonoBehaviour
         if (!context.performed && !context.canceled) return;
 
         Vector2 v = context.ReadValue<Vector2>();
-
-        // Forward to mode select UI if it's active
-        if (isModeSelectActive)
-        {
-            ForwardNavigateToModeSelect(v);
-            return;
-        }
 
         MoveCursor(v);
     }
@@ -536,6 +537,16 @@ public class MainMenuSelectUI : MonoBehaviour
                     return true;
                 }
                 break;
+                
+            case MenuAction.StockValue:
+                pendingStockCount += (int)Mathf.Sign(direction);
+                pendingStockCount = Mathf.Clamp(pendingStockCount, 1, 10);
+                return true;
+                
+            case MenuAction.TimeValue:
+                pendingTimeDuration += (int)(Mathf.Sign(direction) * 30);
+                pendingTimeDuration = Mathf.Clamp(pendingTimeDuration, 30, 300);
+                return true;
         }
         return false;
     }
@@ -565,6 +576,12 @@ public class MainMenuSelectUI : MonoBehaviour
             case MenuAction.SFXVolume:
                 option.optionName = GetSFXVolumeDisplayText();
                 break;
+            case MenuAction.StockValue:
+                option.optionName = GetStockValueDisplayText();
+                break;
+            case MenuAction.TimeValue:
+                option.optionName = GetTimeValueDisplayText();
+                break;
         }
     }
 
@@ -579,12 +596,6 @@ public class MainMenuSelectUI : MonoBehaviour
         // Only process move input on relevant phases to avoid reacting on every callback phase.
         if (!context.performed && !context.canceled) return;
 
-        // Forward to mode select UI if it's active
-        if (isModeSelectActive)
-        {
-            ForwardConfirmToModeSelect();
-            return;
-        }
         var selectedOption = enabledOptions[currentSelection];
         
         // For toggle settings, toggle on select
@@ -619,13 +630,6 @@ public class MainMenuSelectUI : MonoBehaviour
         // Only process on performed phase (button press)
         if (!context.performed) return;
 
-        // Forward to mode select UI if it's active
-        if (isModeSelectActive)
-        {
-            ForwardCancelToModeSelect();
-            return;
-        }
-    
         // Handle back navigation in submenus
         if (isInSubmenu)
         {
@@ -649,24 +653,32 @@ public class MainMenuSelectUI : MonoBehaviour
         {
             startGameOption.hasSubmenu = true;
             startGameOption.submenuOptions.Clear();
-            
-            startGameOption.submenuOptions.Add(new MenuOption
+
+            // Single player — opens battle mode submenu
+            var singlePlayerOption = new MenuOption
             {
-                optionName = "Single Player",
+                optionName = "single player",
                 action = MenuAction.SinglePlayer,
-                enabled = true
-            });
-            
-            startGameOption.submenuOptions.Add(new MenuOption
+                enabled = true,
+                hasSubmenu = true,
+                submenuOptions = CreateBattleModeSubmenu()
+            };
+            startGameOption.submenuOptions.Add(singlePlayerOption);
+
+            // Local multiplayer — opens battle mode submenu
+            var localMultiplayerOption = new MenuOption
             {
-                optionName = "Local Multiplayer",
+                optionName = "local multiplayer",
                 action = MenuAction.LocalMultiplayer,
-                enabled = true
-            });
+                enabled = true,
+                hasSubmenu = true,
+                submenuOptions = CreateBattleModeSubmenu()
+            };
+            startGameOption.submenuOptions.Add(localMultiplayerOption);
             
             startGameOption.submenuOptions.Add(new MenuOption
             {
-                optionName = "Online Multiplayer",
+                optionName = "online multiplayer",
                 action = MenuAction.OnlineMultiplayer,
                 enabled = true
             });
@@ -1014,7 +1026,15 @@ public class MainMenuSelectUI : MonoBehaviour
         // Update title text
         if (titleText != null)
         {
-            titleText.text = isInSubmenu ? "settings" : "main menu";
+            if (isInSubmenu)
+            {
+                var parent = GetCurrentSubmenuParent();
+                titleText.text = parent?.optionName ?? "menu";
+            }
+            else
+            {
+                titleText.text = "main menu";
+            }
         }
         
         UpdateMenuDisplay();
@@ -1129,15 +1149,65 @@ public class MainMenuSelectUI : MonoBehaviour
                 break;
 
             case MenuAction.SinglePlayer:
-                StartSinglePlayer();
+                if (option.hasSubmenu)
+                {
+                    Register.CurrentGameMode = GameMode.SinglePlayer;
+                    pendingGameStartAction = () =>
+                    {
+                        GameManager.Instance.StartSinglePlayer();
+                        MainMenuController.Instance.HideMainMenu();
+                    };
+                    pendingStockCount = Mathf.Clamp(Register.LastStockCount, 1, 10);
+                    pendingTimeDuration = Mathf.Clamp(Mathf.RoundToInt(Register.LastTimeDuration), 30, 300);
+                    EnterSubmenu(option);
+                }
+                else
+                {
+                    StartSinglePlayer();
+                }
                 break;
 
             case MenuAction.LocalMultiplayer:
-                StartLocalMultiplayer();
+                if (option.hasSubmenu)
+                {
+                    Register.CurrentGameMode = GameMode.LocalMultiplayer;
+                    pendingGameStartAction = () =>
+                    {
+                        GameManager.Instance.StartLocalMultiplayer();
+                        MainMenuController.Instance.HideMainMenu();
+                    };
+                    pendingStockCount = Mathf.Clamp(Register.LastStockCount, 1, 10);
+                    pendingTimeDuration = Mathf.Clamp(Mathf.RoundToInt(Register.LastTimeDuration), 30, 300);
+                    EnterSubmenu(option);
+                }
+                else
+                {
+                    StartLocalMultiplayer();
+                }
                 break;
 
             case MenuAction.OnlineMultiplayer:
                 StartOnlineMultiplayer();
+                break;
+
+            case MenuAction.StockBattle:
+                if (option.hasSubmenu)
+                {
+                    Register.CurrentBattleMode = BattleMode.Stock;
+                    EnterSubmenu(option);
+                }
+                break;
+
+            case MenuAction.TimedBattle:
+                if (option.hasSubmenu)
+                {
+                    Register.CurrentBattleMode = BattleMode.Timed;
+                    EnterSubmenu(option);
+                }
+                break;
+
+            case MenuAction.StartMatch:
+                ApplyModeSettingsAndStart();
                 break;
 
             case MenuAction.Settings:
@@ -1190,13 +1260,9 @@ public class MainMenuSelectUI : MonoBehaviour
             return;
         }
 
-        // Show mode select before starting — defaults to single player
         Register.CurrentGameMode = GameMode.SinglePlayer;
-        ShowModeSelect(() =>
-        {
-            GameManager.Instance.StartSinglePlayer();
-            MainMenuController.Instance.HideMainMenu();
-        });
+        GameManager.Instance.StartSinglePlayer();
+        MainMenuController.Instance.HideMainMenu();
     }
 
     private void StartSinglePlayer()
@@ -1209,11 +1275,8 @@ public class MainMenuSelectUI : MonoBehaviour
         }
 
         Register.CurrentGameMode = GameMode.SinglePlayer;
-        ShowModeSelect(() =>
-        {
-            GameManager.Instance.StartSinglePlayer();
-            MainMenuController.Instance.HideMainMenu();
-        });
+        GameManager.Instance.StartSinglePlayer();
+        MainMenuController.Instance.HideMainMenu();
     }
 
     private void StartLocalMultiplayer()
@@ -1226,11 +1289,8 @@ public class MainMenuSelectUI : MonoBehaviour
         }
 
         Register.CurrentGameMode = GameMode.LocalMultiplayer;
-        ShowModeSelect(() =>
-        {
-            GameManager.Instance.StartLocalMultiplayer();
-            MainMenuController.Instance.HideMainMenu();
-        });
+        GameManager.Instance.StartLocalMultiplayer();
+        MainMenuController.Instance.HideMainMenu();
     }
 
     private void StartOnlineMultiplayer()
@@ -1242,66 +1302,120 @@ public class MainMenuSelectUI : MonoBehaviour
         Debug.Log("Online multiplayer not implemented yet!");
     }
 
-    #region Game Mode Selection
-    private bool isModeSelectActive = false;
+    #region Battle Mode Helpers
 
     /// <summary>
-    /// Opens the GameModeSelectUI overlay. On confirm, invokes the callback to start the actual game.
-    /// On cancel, returns to the current menu.
+    /// Apply the selected battle mode settings and start the match.
+    /// Called when the player selects "start" from the battle mode submenu.
     /// </summary>
-    private void ShowModeSelect(System.Action onConfirm)
+    private void ApplyModeSettingsAndStart()
     {
-        if (gameModeSelectUI == null)
+        if (GameModeManager.Instance != null)
         {
-            Debug.LogWarning("MainMenuSelectUI: GameModeSelectUI reference is missing — skipping mode select.");
-            onConfirm?.Invoke();
-            return;
-        }
+            GameModeManager.Instance.SetBattleMode(Register.CurrentBattleMode);
 
-        isModeSelectActive = true;
-        gameModeSelectUI.Show(
-            onConfirmCallback: () =>
+            if (Register.CurrentBattleMode == BattleMode.Stock)
             {
-                isModeSelectActive = false;
-                onConfirm?.Invoke();
-            },
-            onCancelCallback: () =>
-            {
-                isModeSelectActive = false;
-                // Return to menu — no action needed, menu is still visible
+                GameModeManager.Instance.SetStockCount(pendingStockCount);
+                Register.LastStockCount = pendingStockCount;
             }
-        );
-    }
-
-    /// <summary>Forward navigation input to mode select UI if active.</summary>
-    public void ForwardNavigateToModeSelect(Vector2 input)
-    {
-        if (isModeSelectActive && gameModeSelectUI != null)
-        {
-            gameModeSelectUI.Navigate(input);
+            else
+            {
+                GameModeManager.Instance.SetTimeDuration(pendingTimeDuration);
+                Register.LastTimeDuration = pendingTimeDuration;
+            }
         }
+
+        Debug.Log($"MainMenuSelectUI: Starting match — {Register.CurrentBattleMode}, " +
+                  $"Value={( Register.CurrentBattleMode == BattleMode.Stock ? pendingStockCount : pendingTimeDuration )}");
+
+        SoundManager.PlaySound(SoundType.UISelect, null, 0.7f);
+        pendingGameStartAction?.Invoke();
     }
 
-    /// <summary>Forward confirm input to mode select UI if active.</summary>
-    public void ForwardConfirmToModeSelect()
+    /// <summary>Create the battle mode submenu options (stock / timed / back) for reuse.</summary>
+    private List<MenuOption> CreateBattleModeSubmenu()
     {
-        if (isModeSelectActive && gameModeSelectUI != null)
+        var list = new List<MenuOption>();
+
+        // Stock Battle option (has its own value submenu)
+        var stockOption = new MenuOption
         {
-            gameModeSelectUI.Confirm();
-        }
+            optionName = "stock battle",
+            action = MenuAction.StockBattle,
+            enabled = true,
+            hasSubmenu = true
+        };
+        stockOption.submenuOptions.Add(new MenuOption
+        {
+            optionName = GetStockValueDisplayText(),
+            action = MenuAction.StockValue,
+            enabled = true
+        });
+        stockOption.submenuOptions.Add(new MenuOption
+        {
+            optionName = "start",
+            action = MenuAction.StartMatch,
+            enabled = true
+        });
+        stockOption.submenuOptions.Add(new MenuOption
+        {
+            optionName = "back",
+            action = MenuAction.Back,
+            enabled = true
+        });
+        list.Add(stockOption);
+
+        // Time Battle option (has its own value submenu)
+        var timedOption = new MenuOption
+        {
+            optionName = "time battle",
+            action = MenuAction.TimedBattle,
+            enabled = true,
+            hasSubmenu = true
+        };
+        timedOption.submenuOptions.Add(new MenuOption
+        {
+            optionName = GetTimeValueDisplayText(),
+            action = MenuAction.TimeValue,
+            enabled = true
+        });
+        timedOption.submenuOptions.Add(new MenuOption
+        {
+            optionName = "start",
+            action = MenuAction.StartMatch,
+            enabled = true
+        });
+        timedOption.submenuOptions.Add(new MenuOption
+        {
+            optionName = "back",
+            action = MenuAction.Back,
+            enabled = true
+        });
+        list.Add(timedOption);
+
+        // Back
+        list.Add(new MenuOption
+        {
+            optionName = "back",
+            action = MenuAction.Back,
+            enabled = true
+        });
+
+        return list;
     }
 
-    /// <summary>Forward cancel input to mode select UI if active.</summary>
-    public void ForwardCancelToModeSelect()
+    private string GetStockValueDisplayText()
     {
-        if (isModeSelectActive && gameModeSelectUI != null)
-        {
-            gameModeSelectUI.Cancel();
-        }
+        return $"stocks < {pendingStockCount} >";
     }
 
-    /// <summary>Whether the mode select overlay is currently active.</summary>
-    public bool IsModeSelectActive => isModeSelectActive;
+    private string GetTimeValueDisplayText()
+    {
+        int minutes = pendingTimeDuration / 60;
+        int seconds = pendingTimeDuration % 60;
+        return $"time < {minutes}:{seconds:D2} >";
+    }
     #endregion
 
     private void OpenSettings()

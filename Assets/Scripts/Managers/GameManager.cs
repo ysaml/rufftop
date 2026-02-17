@@ -104,6 +104,11 @@ public class GameManager : MonoBehaviour
         playerSelectUIs = playerSpawnManager.GetAllPlayerSelectUIs();
     }
 
+    void Start()
+    {
+        Register.ResetAllPlayers();
+    }
+
     #region Validation
     private void ValidateReferences()
     {

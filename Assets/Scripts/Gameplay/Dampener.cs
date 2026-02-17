@@ -8,13 +8,12 @@ public class Dampener : MonoBehaviour
     {
         BeyMovement bey = collision.GetComponent<BeyMovement>();
 
-        if (bey != null && GameManager.Instance.CurrentState == GameManager.GameStates.InGame && bey.GetState() != BeyState.Fallen)
+        if (bey != null && GameManager.Instance.CurrentState == GameManager.GameStates.InGame && bey.CurrentState != BeyState.Fallen)
         {
-            bey.Die();
             SoundManager.PlaySound(SoundType.BeyFarDeath, null, 1f);
             // add message that the bey is far away
             InGameLogger.Instance.LogError($"{bey.getBeyName} is now in #shake#heaven#/shake#");
-            bey.SetState(BeyState.Fallen);
+            bey.Die();
         }
     }
 }

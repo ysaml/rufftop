@@ -161,7 +161,7 @@ public class BeyAIController : MonoBehaviour
 
     void Update()
     {
-        if (bey.GetState() != BeyState.Spinning) return;
+        if (bey.CurrentState != BeyState.Spinning) return;
 
         float dt = Time.deltaTime;
         decisionTimer -= dt;
@@ -501,7 +501,7 @@ public class BeyAIController : MonoBehaviour
         BeyMovement[] allBeys = FindObjectsByType<BeyMovement>(FindObjectsSortMode.None);
         foreach (var b in allBeys)
         {
-            if (b != bey && b.GetState() == BeyState.Spinning)
+            if (b != bey && b.CurrentState == BeyState.Spinning)
             {
                 opponents.Add(b);
             }
@@ -615,7 +615,7 @@ public class BeyAIController : MonoBehaviour
     {
         float jitter = delay * 0.2f;
         yield return new WaitForSeconds(delay + Random.Range(-jitter, jitter));
-        if (bey.GetState() == BeyState.Spinning)
+        if (bey.CurrentState == BeyState.Spinning)
         {
             action?.Invoke();
         }

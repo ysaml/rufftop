@@ -699,10 +699,7 @@ public class AdvancedCameraController : MonoBehaviour
         //     ReturnToIdle();
         //     return;
         // }
-        foreach (var target in targets)
-        {
-            Debug.Log($"[UpdateFollowTargets] Target: {target.name}");
-        }
+        Debug.Log($"[UpdateFollowTargets] Targets: {targets.Count}");
         
         Vector3 centerPoint = GetCenterPoint();
         
@@ -1315,8 +1312,8 @@ public class AdvancedCameraController : MonoBehaviour
     /// </summary>
     public void RemoveTarget(BeyMovement target)
     {
-        if (target == null) return;
         targets.Remove(target);
+        Debug.Log($"[AdvancedCameraController] Target removed: {target.name}. Total targets: {targets.Count}");
     }
     
     /// <summary>
@@ -1492,21 +1489,6 @@ public class AdvancedCameraController : MonoBehaviour
     #endregion
 
     #region Public API - Effects
-    /// <summary>
-    /// Triggers a freeze frame effect
-    /// </summary>
-    public void FreezeFrame(float duration, float timeScale = 0f)
-    {
-        StartCoroutine(FreezeFrameCoroutine(duration, timeScale));
-    }
-    
-    private IEnumerator FreezeFrameCoroutine(float duration, float timeScale)
-    {
-        float storedScale = Time.timeScale;
-        Time.timeScale = timeScale;
-        yield return new WaitForSecondsRealtime(duration);
-        Time.timeScale = storedScale;
-    }
     
     /// <summary>
     /// Punches the camera in a direction (quick offset and return)

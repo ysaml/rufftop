@@ -156,7 +156,7 @@ public class PlayerSpawnManager : MonoBehaviour
         // Remove the specific instance of the player prefab from the scene
         Destroy(player.gameObject);
 
-        Debug.Log($"Player left: {player.playerIndex}, remaining players: {playerCount}");
+        // Debug.Log($"Player left: {player.playerIndex}, remaining players: {playerCount}");
         ToastManager.ShowToast($"Player {player.playerIndex + 1} Left!", ToastType.Info, 3f, ToastPosition.Top);
         SoundManager.PlaySound(SoundType.PlayerLeft, null, 1f);
     }

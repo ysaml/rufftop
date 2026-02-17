@@ -46633,11 +46633,7 @@ MonoBehaviour:
     enableComboPitchEscalation: 1
     comboPitchIncrease: 0.1
   effects:
-    enableFreezeFrame: 1
-    freezeFrameDuration: 0.05
     enableScreenShake: 1
-    baseShakeDuration: 0.1
-    baseShakeMagnitude: 3
     enableImpactSound: 1
     baseVolume: 0.7
     minPitch: 0.9
@@ -46693,7 +46689,6 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
     knockbackScaleMultiplier: 2
-  debugMode: 1
   logImpactDetails: 1
   maxEventHistory: 50
 --- !u!1 &728979244
@@ -129858,8 +129853,8 @@ MonoBehaviour:
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 4294967295
-  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+    rgba: 4288980132
+  m_fontColor: {r: 0.6415094, g: 0.6415094, b: 0.6415094, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -141531,7 +141526,7 @@ GameObject:
   - component: {fileID: 1987067941}
   - component: {fileID: 1987067940}
   m_Layer: 5
-  m_Name: Text (TMP) (1)
+  m_Name: R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -151313,8 +151308,6 @@ MonoBehaviour:
   shrinkDuration: 30
   minScale: 0.6
   startShrinkingOnStart: 0
-  shakeInterval: 0.5
-  shakeAmount: 0.5
   waveMesh: {fileID: 4354490890963856264}
 --- !u!33 &9041946217443699202
 MeshFilter:

@@ -17,12 +17,6 @@ public enum BeyState
 public class BeyMovement : MonoBehaviour, IGravityAffected
 {
     public BeyState CurrentState { get; private set; } = BeyState.Offline;
-
-    public BeyState GetState()
-    {
-        return CurrentState;
-    }
-
     private MonoBehaviour localStickerManager;
     public MonoBehaviour GetLocalStickerManager => localStickerManager;
 
@@ -163,9 +157,7 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
     private bool materialDataDirty = true;
     
     [Header("Custom Gravity")]
-    [SerializeField] private bool useCustomGravity = true;
     private float gravityMultiplier = 1f;
-    private bool isRegisteredWithGravity = false;
     
     // IGravityAffected implementation
     public bool IsDestroyed => this == null || gameObject == null;
@@ -174,12 +166,8 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
     /// Gets the effective coin bonus including material properties
     /// </summary>
     public int EffectiveCoinBonus => totalFlatCoinBonus;
-    
-    public void ApplyGravity(Vector3 gravityForce)
-    {
-        if (CurrentState != BeyState.Spinning || selfRigidbody == null) return;
-        selfRigidbody.AddForce(gravityMultiplier * gravityForce, ForceMode.Force);
-    }
+    public float CurrentDamageAmount{ get; set; } = 0;
+    public bool IsMaxSpinReached { get; private set; } = false;
 
     void Awake()
     {
@@ -208,13 +196,6 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
         // intentionally do not start spinning automatically
         // use StartSpin, StartSpinGradual or AddSpin externally to begin spinning
         smokeTrailPrefab.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-        
-        // Register with gravity manager if using custom gravity
-        if (useCustomGravity && GravityManager.Instance != null)
-        {
-            GravityManager.Instance.RegisterObject(this);
-            isRegisteredWithGravity = true;
-        }
     }
 
 
@@ -227,11 +208,7 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
         }
         
         // Unregister from gravity manager
-        if (isRegisteredWithGravity && GravityManager.Instance != null)
-        {
-            GravityManager.Instance.UnregisterObject(this);
-            isRegisteredWithGravity = false;
-        }
+        GravityManager.Instance.UnregisterObject(this);
     }
 
     void OnDisable()
@@ -243,11 +220,7 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
         }
         
         // Unregister from gravity manager
-        if (isRegisteredWithGravity && GravityManager.Instance != null)
-        {
-            GravityManager.Instance.UnregisterObject(this);
-            isRegisteredWithGravity = false;
-        }
+        GravityManager.Instance.UnregisterObject(this);
     }
 
     void OnEnable()
@@ -259,11 +232,7 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
         }
         
         // Re-register with gravity manager if using custom gravity
-        if (useCustomGravity && GravityManager.Instance != null && !isRegisteredWithGravity)
-        {
-            GravityManager.Instance.RegisterObject(this);
-            isRegisteredWithGravity = true;
-        }
+        GravityManager.Instance.RegisterObject(this);
     }
 
     public void Initialize(float spin, float weight, float resistance, string beyName, bool isAI = false)
@@ -278,11 +247,7 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
         selfRigidbody.interpolation = RigidbodyInterpolation.Interpolate;
         
         // Register with gravity manager if using custom gravity
-        if (useCustomGravity && GravityManager.Instance != null && !isRegisteredWithGravity)
-        {
-            GravityManager.Instance.RegisterObject(this);
-            isRegisteredWithGravity = true;
-        }
+        GravityManager.Instance.RegisterObject(this);
 
         directionIndicator.gameObject.SetActive(true);
         // Add AI controller if this is an AI bey and it doesn't have one
@@ -389,20 +354,6 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
     {
         AttemptShield();
     }
-    
-    // public void OnDash(InputValue input)
-    // {
-    //     if (CurrentState != BeyState.Spinning || isAI) return;
-    //     if (input.isPressed)
-    //         AttemptDash();
-    // }
-    
-    // public void OnShield(InputValue input)
-    // {
-    //     if (CurrentState != BeyState.Spinning || isAI) return;
-    //     if (input.isPressed)
-    //         AttemptShield();
-    // }
     public void SetComponent(Crown crown, Link link, Driver driver)
     {
         this.crown = crown;
@@ -414,17 +365,13 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
     public void ResetBlade()
     {
         directionIndicator.gameObject.SetActive(true);
-        CurrentState = BeyState.Offline;
+        SetState(BeyState.Offline);
         selfRigidbody.collisionDetectionMode = CollisionDetectionMode.Discrete;
         selfRigidbody.isKinematic = true;
         selfRigidbody.interpolation = RigidbodyInterpolation.None;
         
         // Unregister from gravity manager when resetting
-        if (isRegisteredWithGravity && GravityManager.Instance != null)
-        {
-            GravityManager.Instance.UnregisterObject(this);
-            isRegisteredWithGravity = false;
-        }
+        GravityManager.Instance.UnregisterObject(this);
         currentSpin = 0f;
         visualTransform.localRotation = Quaternion.identity;
         shieldBar = 100f;
@@ -640,18 +587,14 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
     // New: start spinning gradually from currentSpin up to targetSpin over duration (seconds)
     public void StartSpinGradual(float duration)
     {
-        CurrentState = BeyState.Spinning;
+        SetState(BeyState.Spinning);
         currentSpin = initialSpin;
         if (spinUpCoroutine != null) StopCoroutine(spinUpCoroutine);
         spinUpCoroutine = StartCoroutine(VisualSpinUpRoutine(duration));
     }
-    public bool IsMaxSpinReached {
-        get; private set;
-    } = false;
     IEnumerator VisualSpinUpRoutine(float duration)
     {
         IsMaxSpinReached = false;
-        
         // Store the target visual spin and set current spin immediately
         float targetVisualSpin = visualSpin;
         visualSpin = 0f;
@@ -758,20 +701,16 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
         selfRigidbody.WakeUp();
         
         // Register with gravity manager if using custom gravity
-        if (useCustomGravity && GravityManager.Instance != null && !isRegisteredWithGravity)
-        {
-            GravityManager.Instance.RegisterObject(this);
-            isRegisteredWithGravity = true;
-        }
+        GravityManager.Instance.RegisterObject(this);
     }
 
 
     public void Die()
     {
-        if(CurrentState.Equals(BeyState.Offline)) return;
+        if(CurrentState.Equals(BeyState.Fallen)) return;
+        SetState(BeyState.Fallen);
         AdvancedCameraController.Instance.Shake(0.5f, 0.5f);
         AdvancedCameraController.Instance.RemoveTarget(this);
-        SoundManager.PlaySound(SoundType.BeyFall, null, 0.7f);
         ParticleEffectManager.Instance.PlayEffect(transform.position, ParticleEffectType.Death);
         
         // Route through GameModeManager for stock/timed mode handling
@@ -795,9 +734,7 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
     {
         CurrentState = state;
     }
-     public float CurrentDamageAmount{
-        get; set;
-     }
+
     // Shield and Damage System
     public float TakeDamage(float damageAmount, BeyMovement attacker = null)
     {
@@ -1005,6 +942,11 @@ public class BeyMovement : MonoBehaviour, IGravityAffected
         }
     }
     
+    public void ApplyGravity(Vector3 gravityForce)
+    {
+        if (CurrentState != BeyState.Spinning || selfRigidbody == null) return;
+        selfRigidbody.AddForce(gravityMultiplier * gravityForce, ForceMode.Force);
+    }
     /// <summary>
     /// Forces a recalculation of material properties on the next update
     /// </summary>

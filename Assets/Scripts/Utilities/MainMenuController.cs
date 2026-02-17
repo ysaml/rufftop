@@ -122,7 +122,7 @@ public class MainMenuController : MonoBehaviour
             }
         }
 
-        Debug.Log($"MainMenuController: Player {playerInput.playerIndex} left. Total players: {activePlayers.Count}");
+        // Debug.Log($"MainMenuController: Player {playerInput.playerIndex} left. Total players: {activePlayers.Count}");
     }
     public void LinkPlayerToMenu(PlayerInput playerInput)
     {

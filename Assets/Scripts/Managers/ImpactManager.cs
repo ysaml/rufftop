@@ -101,11 +101,7 @@ public class ImpactManager : MonoBehaviour
     public class EffectsSettings
     {
         [Header("Camera Effects")]
-        public bool enableFreezeFrame = true;
-        [Range(0f, 0.5f)] public float freezeFrameDuration = 0.1f;
         public bool enableScreenShake = true;
-        [Range(0f, 1f)] public float baseShakeDuration = 0.2f;
-        [Range(0f, 20f)] public float baseShakeMagnitude = 5f;
         
         [Header("Audio")]
         public bool enableImpactSound = true;
@@ -659,16 +655,6 @@ public class ImpactManager : MonoBehaviour
 
     private void ApplyEffects(Transform epicenter, ImpactIntensity intensity, float force, bool wasCritical)
     {
-        // Freeze frame
-        if (effects.enableFreezeFrame)
-        {
-            float freezeDuration = effects.freezeFrameDuration;
-            if (wasCritical) freezeDuration *= 1.5f;
-            if (intensity == ImpactIntensity.Critical) freezeDuration *= 1.3f;
-            AdvancedCameraController.Instance.FreezeFrame(freezeDuration);
-            // CameraController.Instance.FreezeFrame(freezeDuration);
-        }
-
         // Screen shake
         if (effects.enableScreenShake)
         {
@@ -1178,13 +1164,6 @@ public class ImpactManagerEditor : Editor
             
             // Camera Effects
             EditorGUILayout.LabelField("📷 Camera", EditorStyles.boldLabel);
-            EditorGUILayout.PropertyField(effects.FindPropertyRelative("enableFreezeFrame"));
-            if (manager.Effects.enableFreezeFrame)
-            {
-                EditorGUI.indentLevel++;
-                EditorGUILayout.PropertyField(effects.FindPropertyRelative("freezeFrameDuration"));
-                EditorGUI.indentLevel--;
-            }
             EditorGUILayout.PropertyField(effects.FindPropertyRelative("enableScreenShake"));
             if (manager.Effects.enableScreenShake)
             {

@@ -272,7 +272,7 @@ public class GameModeManager : MonoBehaviour
         if (aliveCount <= 1 && lastAlive != null)
         {
             // We have a winner!
-            DeclareWinner(lastAlive);
+            EndMatch(lastAlive);
         }
         else if (aliveCount == 0)
         {
@@ -347,12 +347,12 @@ public class GameModeManager : MonoBehaviour
 
         if (winner != null)
         {
-            InGameLogger.Instance?.LogSuccess($"TIME'S UP! {winner.getBeyName ?? "Player"} wins with {highestKOs} KOs!");
-            DeclareWinner(winner);
+            InGameLogger.Instance.LogSuccess($"TIME'S UP! {winner.getBeyName ?? "Player"} wins with {highestKOs} KOs!");
+            EndMatch(winner);
         }
         else
         {
-            InGameLogger.Instance?.LogWarning("TIME'S UP! It's a DRAW!");
+            InGameLogger.Instance.LogWarning("TIME'S UP! It's a DRAW!");
             isMatchActive = false;
         }
     }
@@ -377,10 +377,8 @@ public class GameModeManager : MonoBehaviour
         yield return new WaitForSecondsRealtime(respawnDelay);
 
         if (!isMatchActive) yield break;
-
-
+        
         bey.ActivateGravity();
-
         SoundManager.PlaySound(SoundType.UIReady, null, 0.5f);
         ParticleEffectManager.Instance.PlayEffect(spawnPos, ParticleEffectType.LightImpact);
 
@@ -414,20 +412,107 @@ public class GameModeManager : MonoBehaviour
     }
     #endregion
 
-    #region Winner Declaration
+    #region Match End Processing
 
-    private void DeclareWinner(BeyMovement winner)
+    /// <summary>
+    /// Process the winning player - award victory points and coins, mark as winner.
+    /// </summary>
+    private void ProcessWinner(BeyMovement winner)
+    {
+        if (winner == null) return;
+
+        string playerId = winner.GetPlayerId;
+        if (string.IsNullOrEmpty(playerId)) return;
+
+        var playerData = Register.GetPlayerData(playerId);
+        
+        // Award victory rewards
+        int victoryCoins = 100 + winner.EffectiveCoinBonus;
+        
+        // Bonus coins based on performance
+        int performanceBonus = 0;
+        if (currentMode == BattleMode.Timed)
+        {
+            int kos = GetKOs(winner);
+            performanceBonus = kos * 10; // 10 coins per KO
+        }
+        else if (currentMode == BattleMode.Stock)
+        {
+            int stocksRemaining = GetStocks(winner);
+            performanceBonus = stocksRemaining * 15; // 15 coins per stock remaining
+        }
+
+        int totalCoins = victoryCoins + performanceBonus;
+        playerData.AddPoints(1);
+        playerData.AddCoins(totalCoins);
+        playerData.SetWinner(true);
+
+        string beyName = winner.getBeyName ?? "Player";
+        Debug.Log($"{beyName} (WINNER) received {totalCoins} coins ({victoryCoins} victory + {performanceBonus} performance)");
+    }
+
+    /// <summary>
+    /// Process a losing player - award participation coins and mark as loser.
+    /// </summary>
+    private void ProcessLoser(BeyMovement loser)
+    {
+        if (loser == null) return;
+
+        string playerId = loser.GetPlayerId;
+        if (string.IsNullOrEmpty(playerId)) return;
+
+        var playerData = Register.GetPlayerData(playerId);
+        
+        // Award participation coins (base amount + a portion of their coin bonus)
+        int participationCoins = 25 + (loser.EffectiveCoinBonus / 2);
+        
+        // Bonus coins based on KOs in timed mode or survival in stock mode
+        int performanceBonus = 0;
+        if (currentMode == BattleMode.Timed)
+        {
+            int kos = GetKOs(loser);
+            performanceBonus = kos * 5; // 5 coins per KO
+        }
+        else if (currentMode == BattleMode.Stock)
+        {
+            int stocksRemaining = GetStocks(loser);
+            performanceBonus = stocksRemaining * 10; // 10 coins per stock remaining
+        }
+
+        int totalCoins = participationCoins + performanceBonus;
+        playerData.AddCoins(totalCoins);
+        playerData.SetWinner(false);
+
+        string beyName = loser.getBeyName ?? "Player";
+        Debug.Log($"{beyName} received {totalCoins} coins ({participationCoins} base + {performanceBonus} performance)");
+    }
+
+    /// <summary>
+    /// End the match with a winner - process all players and trigger victory effects.
+    /// </summary>
+    private void EndMatch(BeyMovement winner)
     {
         if (!isMatchActive) return;
         isMatchActive = false;
 
-        Register.GetPlayerData(winner.GetPlayerId).AddPoints(1);
-        Register.GetPlayerData(winner.GetPlayerId).AddCoins(winner.EffectiveCoinBonus + 100);
-        Register.GetPlayerData(winner.GetPlayerId).SetWinner(true);
+        // Process all losers first
+        foreach (var kvp in beyToPlayerUI)
+        {
+            if (kvp.Key != winner)
+            {
+                ProcessLoser(kvp.Key);
+            }
+        }
+
+        // Process the winner
+        ProcessWinner(winner);
+
+        // Victory effects
         SoundManager.PlaySound(SoundType.GameWinner, null, 0.7f);
         GameManager.Instance.Slowdown(0.8f, 3f);
         AdvancedCameraController.Instance.TriggerVictory(winner.transform);
 
+        // Victory message
         string name = winner.getBeyName ?? "Player";
         int kos = GetKOs(winner);
 

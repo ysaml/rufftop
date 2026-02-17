@@ -30,6 +30,7 @@ public class GravityManager : MonoBehaviour
     
     void FixedUpdate()
     {
+        Debug.Log($"Applying gravity to {gravityObjects.Count} objects with force {GravityForce}");
         if (!useCustomGravity || gravityObjects.Count == 0) return;
         
         // Clean up null references
@@ -55,7 +56,7 @@ public class GravityManager : MonoBehaviour
     
     public void RegisterObject(IGravityAffected obj)
     {
-        if (obj != null && !obj.IsDestroyed)
+        if (obj != null && !obj.IsDestroyed && !gravityObjects.Contains(obj))
         {
             gravityObjects.Add(obj);
         }
@@ -63,7 +64,10 @@ public class GravityManager : MonoBehaviour
     
     public void UnregisterObject(IGravityAffected obj)
     {
-        gravityObjects.Remove(obj);
+        if (obj != null && gravityObjects.Contains(obj))
+        {
+            gravityObjects.Remove(obj);
+        }
     }
     
     public void SetGravityDirection(Vector3 direction)
